@@ -16,7 +16,7 @@ Contains IDs and participant-level data: keep the page and the answer CSVs on Be
 Usage (Berzelius login node, ai-pet):
     python results_plotting/make_case_review.py \\
         --cases "test=$RUN/figures/discordant_by_confidence/cases.csv" \\
-                "AVID=$RUN/validation/figures/discordant_by_confidence/cases.csv" \\
+                "AVID=$RUN/validation/figures_avid/discordant_by_confidence/cases.csv" \\
         --viewers "test=$V/viewers_discordant_test" "AVID=$V/viewers_discordant_avid" \\
         [--answers earlier_review.csv] --out "$V/case_review.html"
 """

@@ -17,7 +17,7 @@ discordant groups can be tens of subjects); dot-plot whiskers are Wilson 95% int
 small groups visibly look uncertain.
 
 Produces, next to the run's other figures (<run_dir>/figures/, or
-<run_dir>/validation/figures/ for a zero-shot external validation run):
+<run_dir>/validation/figures_<set>/ for a zero-shot external validation run):
 
 1. visual_read_discordant_findings.png - two-panel dot plot of the yes/no characteristics (Aβ+,
    APOE ε4, female, cognitively unimpaired, CDR ≥ 0.5): left = Model -, Visual read + vs
@@ -59,6 +59,7 @@ import pandas as pd
 from list_discordant_cases import find_dataset_demo_csv, find_zeroshot_results_csv
 from plot_utils import set_figure_set, with_set
 from plot_utils import (
+    external_figures_dir,
     CENTAUR_FTP_CTRZ2_SUVR,
     CENTAUR_FTP_EQUATIONS,
     CONFUSION_CATEGORY_LABELS,
@@ -101,7 +102,7 @@ def load_scans(args, run_dir: Path):
     plot_discordant_demographics.py (a zero-shot external validation result takes priority)."""
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
-        preds_path, out_dir = zeroshot_path, run_dir / "validation" / "figures"
+        preds_path, out_dir = zeroshot_path, external_figures_dir(run_dir, args.dataset)
     else:
         preds_path = resolve_existing_path(
             [

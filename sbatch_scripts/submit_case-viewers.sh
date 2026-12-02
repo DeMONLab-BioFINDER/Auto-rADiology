@@ -38,7 +38,8 @@ V="$RUN/validation/visualization"
 T="$V/occlusion_all_logit_median_brain_mask4_ov0.5"
 A="$V/occlusion_all_AVID_unseen_logit_median_brain_mask4_ov0.5"
 CT="$RUN/figures/discordant_by_confidence/cases.csv"
-CA="$RUN/validation/figures/discordant_by_confidence/cases.csv"
+CA="$RUN/validation/figures_avid/discordant_by_confidence/cases.csv"   # older runs: validation/figures
+[[ -f "$CA" ]] || CA="$RUN/validation/figures/discordant_by_confidence/cases.csv"
 COMMON=(--pkl_dir "${PKL_DIR:-/proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI}" --cbl_mask "$DATA/masks/voi_WhlCbl_2mm.nii"
         --regions "$DATA/masks/fda_regions_MNI152NLin2009cAsym.nii.gz")
 # "About this scan" section of each viewer: demographics + per-reader votes for that set

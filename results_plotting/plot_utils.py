@@ -41,7 +41,7 @@ FIGURE_SET_LABEL = ""  # data set named in figure titles ("held-out test" / "AVI
 
 
 def set_figure_set(out_dir, dataset: str) -> str:
-    """Name the data set for figure titles from where the figures go: <run>/validation/figures = external set."""
+    """Name the data set for figure titles from where the figures go: <run>/validation/figures_<set> = external set."""
     global FIGURE_SET_LABEL
     FIGURE_SET_LABEL = external_name(dataset) if "validation" in Path(out_dir).parts else "held-out test"
     return FIGURE_SET_LABEL
@@ -1229,14 +1229,20 @@ SUBGROUP_MIN_LEVEL_N = 10  # a level below this is reported in the csv but not t
 SUBGROUP_DESCRIBED_ONLY = {"_g_dx": ["Other"]}
 
 
+def external_figures_dir(run_dir: Path, dataset: str) -> Path:
+    """Figure folder of an external set: <run_dir>/validation/figures_<set>, e.g. figures_avid for AVID_unseen
+    (each external set its own folder, so several external sets never overwrite each other)."""
+    return Path(run_dir) / "validation" / f"figures_{external_name(dataset).lower()}"
+
+
 def resolve_predictions_csv(run_dir: Path, dataset: str) -> tuple[Path, Path]:
     """(predictions csv, figure output dir) for a run, with the same priority as the other
     results_plotting scripts: a run_val.py zero-shot external validation result first (figures to
-    <run_dir>/validation/figures), then the run's own held-out test result (figures to
+    <run_dir>/validation/figures_<set>), then the run's own held-out test result (figures to
     <run_dir>/figures)."""
     zeroshot = sorted((run_dir / "validation").glob(f"External_validation_{dataset}__*_zeroshot_results.csv"))
     if zeroshot:
-        return zeroshot[0], run_dir / "validation" / "figures"
+        return zeroshot[0], external_figures_dir(run_dir, dataset)
     preds_path = resolve_existing_path(
         [
             run_dir / "validation" / dataset / f"Test_{dataset}_results.csv",

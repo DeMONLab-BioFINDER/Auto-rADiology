@@ -12,7 +12,7 @@ Same coding and fitting as analyze_errors_at_same_suvr.py, which keeps its own (
 
 Usage:
     python results_plotting/read_positive_factors_at_same_suvr.py <run_dir> --demo_csv <demo.csv> [--dataset AVID_unseen]
-Outputs (no IDs; next to the run's other figures, validation/figures for an external set):
+Outputs (no IDs; next to the run's other figures, validation/figures_<set> for an external set):
     read_positive_factors_at_same_suvr.csv   factor, n, n Model −; plain_or / plain_p / plain_p_fdr (without tau);
                                              or / or_lo / or_hi / p / p_fdr (same meta-temporal SUVR)
     read_positive_factors_at_same_suvr.png   forest plot, two dots per factor (open = without tau, filled = same tau)

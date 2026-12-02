@@ -22,7 +22,7 @@ Usage:
     python results_plotting/discordant_summary_table.py --figures <run>/figures \
         [--asymmetry_tests <run>/figures/asymmetry/asymmetry_tests.csv] [--votes_dir <reader_votes/<run>_Gothenburg>] \
         [--label "Held-out test"] [--out <file.csv>]
-    For AVID: --figures <run>/validation/figures (or figures_AVID_unseen) and the AVID asymmetry / votes outputs.
+    For AVID: --figures <run>/validation/figures_avid (older runs: validation/figures) and the AVID asymmetry / votes outputs.
 Output (no IDs): discordant_summary_table.csv in --figures (or --out).
 """
 import argparse

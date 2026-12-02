@@ -10,7 +10,7 @@ script's three-way quantitative-agreement/isolated-MTL/unexplained-error bucket 
 anywhere in this analysis - the same reasoning applies here).
 
 Produces a figure and a csv table per run, saved next to list_discordant_cases.py's own output
-(<run_dir>/figures/, or <run_dir>/validation/figures/ for a zero-shot external
+(<run_dir>/figures/, or <run_dir>/validation/figures_<set>/ for a zero-shot external
 validation run):
 
 1. visual_read_discordant_suvr_percentiles.png - for each of the 5 CenTauR regions, a
@@ -39,6 +39,7 @@ from list_discordant_cases import (
     find_zeroshot_results_csv,
 )
 from plot_utils import (
+    external_figures_dir,
     confusion_display_label,
     find_demo_csv,
     make_discordant_demographics_table,
@@ -83,7 +84,7 @@ def main():
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
         preds_path = zeroshot_path
-        out_dir = run_dir / "validation" / "figures"
+        out_dir = external_figures_dir(run_dir, args.dataset)
     else:
         evaluation_dir = run_dir / "evaluation" / args.dataset
         preds_path = resolve_existing_path(

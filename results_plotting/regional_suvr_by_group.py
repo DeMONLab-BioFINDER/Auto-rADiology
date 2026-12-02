@@ -12,7 +12,7 @@ Usage:
     python results_plotting/regional_suvr_by_group.py <run_dir> --demo_csv <demo.csv> [--dataset AVID_unseen]
     # both sets side by side, from the data csvs (local is fine, no IDs):
     python results_plotting/regional_suvr_by_group.py --plot_from "held-out test=<test data csv>" "AVID=<avid data csv>" --out fig.png
-Outputs (no IDs), next to the run's other figures (validation/figures for an external set): regional_suvr_by_group.csv,
+Outputs (no IDs), next to the run's other figures (validation/figures_<set> for an external set): regional_suvr_by_group.csv,
     regional_suvr_by_group.png, regional_suvr_by_group_data.csv (group + the four region SUVRs per scan, for --plot_from)
 """
 import argparse

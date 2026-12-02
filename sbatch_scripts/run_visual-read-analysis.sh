@@ -95,8 +95,7 @@ for EXT in $EXTS; do
   if [[ ! -f "$EXT_DEMO" ]]; then
     echo "No $EXT_DEMO: $EXT skipped" | tee -a "$LOG"; FAILED+=("$EXT (no demographics)"); continue
   fi
-  # the per-dataset scripts write to <run>/validation/figures: start empty, and move it to figures_<ext> after
-  [[ -d "$RUN/validation/figures" ]] && mv "$RUN/validation/figures" "$RUN/validation/figures_previous_$(date +%s)"
+  # the per-dataset scripts write this set's figures to <run>/validation/figures_<ext> themselves
   A=(--dataset "$EXT" --demo_csv "$EXT_DEMO")
   X=(--ext_dataset "$EXT" --ext_demo_csv "$EXT_DEMO")
   step "A $EXT: performance summary (next to test)" python results_plotting/performance_summary_visual_read.py "$RUN" \
@@ -124,10 +123,6 @@ for EXT in $EXTS; do
     --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" --out_dir "$RUN/figures/asymmetry_$ext"
   step "Figure 1 $EXT" python results_plotting/ohbm_figure1.py "$RUN" --sets avid "${X[@]}"
   step "Figure 1 $EXT, Universal" python results_plotting/ohbm_figure1.py "$RUN" --sets avid "${X[@]}" --region Universal
-  if [[ -d "$RUN/validation/figures" ]]; then
-    rm -rf "$RUN/validation/figures_$ext"
-    mv "$RUN/validation/figures" "$RUN/validation/figures_$ext"
-  fi
 done
 
 echo -e "\n================ done ================" | tee -a "$LOG"

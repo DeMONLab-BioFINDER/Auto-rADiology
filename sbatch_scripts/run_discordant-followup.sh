@@ -57,7 +57,12 @@ step() {  # step "<name>" cmd args...
 echo "Run: $RUN | test + $EXT" | tee "$LOG"
 
 # set: label | demo csv | votes csv | predictions dataset name | confidence/figures folder | asymmetry folder | occlusion folder
-EXT_FIG="$RUN/validation/figures_$ext"; [[ -d "$EXT_FIG" ]] || EXT_FIG="$RUN/validation/figures"
+# external-set figures live in validation/figures_<ext> (plot_utils.external_figures_dir); older runs had them in
+# validation/figures: rename that folder once so old and new outputs end up together
+EXT_FIG="$RUN/validation/figures_$ext"
+if [[ ! -d "$EXT_FIG" && -d "$RUN/validation/figures" ]]; then
+  mv "$RUN/validation/figures" "$EXT_FIG" && echo "Renamed validation/figures -> figures_$ext (older run layout)" | tee -a "$LOG"
+fi
 SETS=(
   "test|$DATA/demo.csv|$DATA/IDs_reads.csv|Gothenburg|$RUN/figures|$RUN/figures/asymmetry_test|$VIS/occlusion_all_logit_median_brain_mask4_ov0.5"
   "$ext|$DATA/demo_${EXT}.csv|$DATA/AVIDIDs_reads.csv|$EXT|$EXT_FIG|$RUN/figures/asymmetry_$ext|$VIS/occlusion_all_${EXT}_logit_median_brain_mask4_ov0.5"
@@ -86,21 +91,13 @@ step "0 asymmetry test" python results_plotting/asymmetry_visual_read.py "$RUN" 
 step "0 asymmetry $EXT" python results_plotting/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
   --ext_demo_csv "$EXT_DEMO" --pkl_dir "$PKL_DIR" --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" \
   --out_dir "$RUN/figures/asymmetry_$ext"
-# The per-dataset scripts write to <run>/validation/figures. Runs from run_visual-read-analysis.sh / Snakemake keep the
-# external set's figures in validation/figures_<ext>: move that folder there for these steps and back afterwards
-# (before, these steps were silently skipped for such runs).
-MOVED_EXT_FIG=0
-if [[ "$EXT_FIG" == "$RUN/validation/figures_$ext" ]]; then
-  [[ -d "$RUN/validation/figures" ]] && mv "$RUN/validation/figures" "$RUN/validation/figures_previous_$(date +%s)"
-  mv "$EXT_FIG" "$RUN/validation/figures" && MOVED_EXT_FIG=1
-fi
+# the per-dataset scripts write the external set's figures to validation/figures_<ext> themselves
 step "0 visual-read plots $EXT" python results_plotting/plot_visual_read_results.py "$RUN" "${A0[@]}"
 step "0 subgroups $EXT" python results_plotting/analyze_subgroup_performance_visual_read.py "$RUN" "${A0[@]}"
 step "0 confidence $EXT" python results_plotting/analyze_model_confidence_visual_read.py "$RUN" "${A0[@]}"
 step "0 discordant findings $EXT" python results_plotting/plot_discordant_findings.py "$RUN" "${A0[@]}"
 step "0 patient characteristics $EXT" python results_plotting/read_positive_factors_at_same_suvr.py "$RUN" "${A0[@]}"
 step "0 regional SUVR $EXT" python results_plotting/regional_suvr_by_group.py "$RUN" "${A0[@]}"
-(( MOVED_EXT_FIG )) && mv "$RUN/validation/figures" "$EXT_FIG"
 # regional SUVR, test and the external set side by side (the slide version)
 step "0 regional SUVR test + $EXT (one figure)" python results_plotting/regional_suvr_by_group.py \
   --plot_from "Held-out test=$RUN/figures/regional_suvr_by_group_data.csv" "${EXT%_unseen}=$EXT_FIG/regional_suvr_by_group_data.csv" \

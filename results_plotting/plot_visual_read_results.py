@@ -10,6 +10,7 @@ import seaborn as sns
 
 from plot_utils import set_figure_set, with_set
 from plot_utils import (
+    external_figures_dir,
     CENTAUR_FTP_CTRZ2_SUVR,
     CENTILOID_BIN_EDGES,
     CUSTOM_PALETTE,
@@ -131,12 +132,12 @@ def main():
     run_dir = Path(args.run_dir).resolve()
 
     # A zero-shot external validation result (run_val.py) takes priority if present -
-    # its figures live under validation/figures/, separate from the run's own held-out
+    # its figures live under validation/figures_<set>/, separate from the run's own held-out
     # test figures in figures/, so the two never overwrite each other.
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
         preds_path = zeroshot_path
-        out_dir = run_dir / "validation" / "figures"
+        out_dir = external_figures_dir(run_dir, args.dataset)
     else:
         evaluation_dir = run_dir / "evaluation" / args.dataset
         preds_path = resolve_existing_path(

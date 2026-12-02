@@ -67,6 +67,7 @@ from pathlib import Path
 import pandas as pd
 
 from plot_utils import (
+    external_figures_dir,
     CENTAUR_FTP_CTRZ2_SUVR,
     CONFUSION_CATEGORY_LABELS,
     confusion_display_label,
@@ -158,7 +159,7 @@ def main():
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
         preds_path = zeroshot_path
-        out_dir = run_dir / "validation" / "figures"
+        out_dir = external_figures_dir(run_dir, args.dataset)
     else:
         evaluation_dir = run_dir / "evaluation" / args.dataset
         preds_path = resolve_existing_path(
