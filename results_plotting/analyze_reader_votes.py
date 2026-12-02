@@ -271,7 +271,8 @@ def split_vote_cases(df: pd.DataFrame, demo: pd.DataFrame | None) -> pd.DataFram
     s["direction"] = [f"Model {'+' if p else '−'} / Read {'+' if y else '−'}" for p, y in zip(s["pred"], s["y"])]
     conf = np.minimum(s["prob"], 1 - s["prob"])  # pre-set bands: confident <= .1 / >= .9, uncertain .3-.7
     s["band"] = np.select([conf <= 0.1, conf >= 0.3], ["Confident", "Uncertain"], "Moderately confident")
-    s = s.rename(columns={"ID_ind": "ID"})[["ID", "direction", "band", "prob", "agreement", "positive_votes",
+    # df already has the votes file's ID column (same values as ID_ind); drop it so the rename gives one ID column
+    s = s.drop(columns="ID", errors="ignore").rename(columns={"ID_ind": "ID"})[["ID", "direction", "band", "prob", "agreement", "positive_votes",
                                             "n_readers", "read category", *READ_COLS]]
     if demo is not None:
         demo_cols = [c for c in DEMO_COLS + ["apoe"] if c in demo.columns and c not in s.columns]
