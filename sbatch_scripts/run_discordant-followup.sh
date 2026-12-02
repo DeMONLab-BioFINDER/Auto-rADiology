@@ -6,7 +6,7 @@
 # Runs only the new / changed steps, on the held-out test set and AVID separately (never pooled):
 #   0. replots with plain titles and read-based labels (same numbers; every test is seeded): performance summary,
 #      Figure 1, plot_visual_read_results.py, subgroup tests, confidence, discordant findings, asymmetry
-#      (test; AVID for the per-dataset scripts when their figures are in validation/figures)
+#      (test and the external set; also test + external regional SUVR in one figure)
 #   1. reader votes (adds 6_grade_at_same_suvr.csv: reader tau score at the same meta-temporal SUVR)
 #   2. occlusion group maps (CenTauR shares + the share of evidence outside the cortex)
 #   3. occlusion_vs_tau.py (evidence share per CenTauR region next to the Read + vs Read - SUVR difference)
@@ -86,14 +86,25 @@ step "0 asymmetry test" python results_plotting/asymmetry_visual_read.py "$RUN" 
 step "0 asymmetry $EXT" python results_plotting/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
   --ext_demo_csv "$EXT_DEMO" --pkl_dir "$PKL_DIR" --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" \
   --out_dir "$RUN/figures/asymmetry_$ext"
-if [[ "$EXT_FIG" == "$RUN/validation/figures" ]]; then
-  step "0 visual-read plots $EXT" python results_plotting/plot_visual_read_results.py "$RUN" "${A0[@]}"
-  step "0 subgroups $EXT" python results_plotting/analyze_subgroup_performance_visual_read.py "$RUN" "${A0[@]}"
-  step "0 confidence $EXT" python results_plotting/analyze_model_confidence_visual_read.py "$RUN" "${A0[@]}"
-  step "0 discordant findings $EXT" python results_plotting/plot_discordant_findings.py "$RUN" "${A0[@]}"
-  step "0 patient characteristics $EXT" python results_plotting/read_positive_factors_at_same_suvr.py "$RUN" "${A0[@]}"
-  step "0 regional SUVR $EXT" python results_plotting/regional_suvr_by_group.py "$RUN" "${A0[@]}"
+# The per-dataset scripts write to <run>/validation/figures. Runs from run_visual-read-analysis.sh / Snakemake keep the
+# external set's figures in validation/figures_<ext>: move that folder there for these steps and back afterwards
+# (before, these steps were silently skipped for such runs).
+MOVED_EXT_FIG=0
+if [[ "$EXT_FIG" == "$RUN/validation/figures_$ext" ]]; then
+  [[ -d "$RUN/validation/figures" ]] && mv "$RUN/validation/figures" "$RUN/validation/figures_previous_$(date +%s)"
+  mv "$EXT_FIG" "$RUN/validation/figures" && MOVED_EXT_FIG=1
 fi
+step "0 visual-read plots $EXT" python results_plotting/plot_visual_read_results.py "$RUN" "${A0[@]}"
+step "0 subgroups $EXT" python results_plotting/analyze_subgroup_performance_visual_read.py "$RUN" "${A0[@]}"
+step "0 confidence $EXT" python results_plotting/analyze_model_confidence_visual_read.py "$RUN" "${A0[@]}"
+step "0 discordant findings $EXT" python results_plotting/plot_discordant_findings.py "$RUN" "${A0[@]}"
+step "0 patient characteristics $EXT" python results_plotting/read_positive_factors_at_same_suvr.py "$RUN" "${A0[@]}"
+step "0 regional SUVR $EXT" python results_plotting/regional_suvr_by_group.py "$RUN" "${A0[@]}"
+(( MOVED_EXT_FIG )) && mv "$RUN/validation/figures" "$EXT_FIG"
+# regional SUVR, test and the external set side by side (the slide version)
+step "0 regional SUVR test + $EXT (one figure)" python results_plotting/regional_suvr_by_group.py \
+  --plot_from "Held-out test=$RUN/figures/regional_suvr_by_group_data.csv" "${EXT%_unseen}=$EXT_FIG/regional_suvr_by_group_data.csv" \
+  --out "$RUN/figures/regional_suvr_by_group_sets.png" --title "" --no_dots --no_note --ymax 2.6
 
 for S in "${SETS[@]}"; do
   IFS="|" read -r label demo votes dataset fig asym occ <<< "$S"
