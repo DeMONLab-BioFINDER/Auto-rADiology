@@ -576,7 +576,9 @@ def main():
                    + "<button data-map='off'>Off</button></span></div>") if maps else ""
         toggles += ("<div class='group'><label title='The readers saw the whole head, so off-target signal outside the "
                     "brain shows as such'><input type='checkbox' data-toggle='whole'> Whole head</label></div>")
-        data = {"cmaps": cmaps, "L": left, "R": right, "F": fda_layers, "ext": ext, "thumbs": thumbs,
+        # reader-scale bands for the live SUVR swatch: [lowest SUVR of the band, colour]
+        suvr_bands = [[round(BAND_EDGES[i] * SUVR_TOP, 3), c] for i, c in enumerate(BAND_COLOURS)]
+        data = {"suvrBands": suvr_bands, "cmaps": cmaps, "L": left, "R": right, "F": fda_layers, "ext": ext, "thumbs": thumbs,
                 "jumps": jump_targets(maps, in_brain),
                 "regionNames": REGION_NAMES, "regionStatus": REGION_STATUS}
         page = TEMPLATE
@@ -646,6 +648,7 @@ TEMPLATE = r"""<!doctype html>
           border-bottom: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
   .pval .k { color: var(--muted); }
   .pval b { font-size: 15px; font-weight: 600; }
+  .pval .sw { width: 13px; height: 13px; border-radius: 3px; border: 1px solid #56606e; align-self: center; }
   .pval .up { color: #ff9a3c; } .pval .down { color: #5fb4ff; } .pval .note { color: var(--muted); font-size: 12.5px; }
   #panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px;
            align-items: start; }
@@ -833,7 +836,10 @@ const update = () => {
   // each brain's own value, under that brain
   const put = (id, html) => { const el = document.getElementById(id); if (el && html !== null) el.innerHTML = html; };
   const s = val(L, "suvr_full.nii.gz");
-  put("valL", s === null ? null : `<span class="k">SUVR</span><b class="${s >= 1.65 ? "up" : ""}">${s.toFixed(2)}</b>` +
+  // swatch = the reader-scale colour at this value (grey ramp below 1.65, the band colour above)
+  const swatch = (v) => { const b = D.suvrBands.filter(([lo]) => v >= lo).pop(); if (b) return b[1];
+    const g = Math.round(200 * Math.min(Math.max(v / D.suvrBands[0][0], 0), 1)); return `rgb(${g},${g},${g})`; };
+  put("valL", s === null ? null : `<span class="k">SUVR</span><span class="sw" style="background:${swatch(s)}"></span><b>${s.toFixed(2)}</b>` +
     `<span class="note">× cerebellum · ${s >= 1.65 ? "above" : "below"} the readers' 1.65</span>`);
   const pn = val(R, "pos_vs_neg.nii.gz"), c = val(R, "class.nii.gz");
   if (mapOn === "off") put("valR", `<span class="hint">Occlusion map off.</span>`);
