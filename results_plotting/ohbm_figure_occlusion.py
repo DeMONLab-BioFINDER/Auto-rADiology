@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """OHBM abstract Figure 2: where the model finds its evidence (group-level occlusion).
 
-  A  Group-average occlusion maps (log-odds; red = supports a positive call, blue = supports a negative call) for
+  A  Group-average occlusion maps (log-odds; yellow = supports a positive call, blue = supports a negative call; the per-scan
+     occlusion colours, OCC_CMAP from occlusion_group_maps.py) for
      Model + / Read + and Model − / Read − scans of the held-out test set, axial slices, with the
-     CenTauR meta temporal region outlined. From <occlusion folder>/group_maps/group_mean_{TP,FN,TN}.nii.gz
+     CenTauR meta temporal region outlined only with --meta_mask (no outline by default). From <occlusion folder>/group_maps/group_mean_{TP,FN,TN}.nii.gz
      (occlusion_group_maps.py); one colour scale for all three rows.
   B  (--with_shares, poster version) Share of each scan's positive evidence in the cortex that lies in each CenTauR region (median per group),
      next to the region's share of the cortex volume (black line = what its size alone would give), for the
@@ -11,7 +12,7 @@
      and temporoparietal masks overlap, so the shares do not add up to 100%.
 
 Usage:
-    python results_plotting/ohbm_figure_occlusion.py <final_run_dir> --meta_mask <data>/masks/Meta_CenTauR.nii.gz [--ext OASIS]
+    python results_plotting/ohbm_figure_occlusion.py <final_run_dir> [--ext OASIS] [--meta_mask <data>/masks/Meta_CenTauR.nii.gz]
 Saves <run>/figures/ohbm/figure_occlusion.png (1000 px wide).
 """
 import argparse
@@ -28,6 +29,7 @@ from matplotlib.lines import Line2D
 from nilearn import image, plotting
 from PIL import Image
 
+from occlusion_group_maps import OCC_CMAP  # same colours as the per-scan and group occlusion maps
 from plot_utils import CUSTOM_PALETTE
 
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # as ohbm_figure1.py
@@ -42,7 +44,8 @@ REGIONS = [("Meta-temporal", "Meta-\ntemporal"), ("Temporoparietal", "Temporo-\n
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("run_dir")
-    p.add_argument("--meta_mask", required=True, help="CenTauR meta temporal mask (Meta_CenTauR.nii.gz).")
+    p.add_argument("--meta_mask", default=None,
+                   help="CenTauR meta temporal mask (Meta_CenTauR.nii.gz): outline it on the maps. Default: no outline.")
     p.add_argument("--ext", default="OASIS", help="Left-out cohort as in the folder names.")
     p.add_argument("--ext_label", default=None, help="Name shown (default: OASIS -> OASIS-3).")
     p.add_argument("--with_shares", action="store_true",
@@ -67,8 +70,8 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
     from nilearn import datasets
     bg = datasets.load_mni152_template(resolution=1)
     # outline on a 1 mm grid, lightly smoothed, so it is not drawn as 2 mm steps
-    outline = image.smooth_img(image.resample_to_img(mask_img, bg, interpolation="continuous", force_resample=True,
-                                                     copy_header=True), fwhm=2)
+    outline = None if mask_img is None else image.smooth_img(
+        image.resample_to_img(mask_img, bg, interpolation="continuous", force_resample=True, copy_header=True), fwhm=2)
     sub = gs_cell.subgridspec(len(maps), 1, hspace=0.12)
     axes = []
     for k, (g, label) in enumerate(GROUPS):
@@ -81,17 +84,18 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
         # plus 3 mm display smoothing (occlusion patches are 8 mm), so the maps do not end in a hard brain-mask edge
         shown = image.resample_to_img(image.smooth_img(maps[g], fwhm=3), bg, interpolation="continuous",
                                       force_resample=True, copy_header=True)
-        disp = plotting.plot_stat_map(shown, bg_img=bg, display_mode="z", cut_coords=CUTS, axes=ax, cmap="RdBu_r",
+        disp = plotting.plot_stat_map(shown, bg_img=bg, display_mode="z", cut_coords=CUTS, axes=ax, cmap=OCC_CMAP,
                                       vmax=vmax, symmetric_cbar=True, threshold=vmax * 0.08, colorbar=False,
                                       black_bg=False, draw_cross=False, annotate=False, dim=-0.3,
                                       resampling_interpolation="continuous")
-        disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
+        if outline is not None:
+            disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
         ax.text(-0.01, 0.5, f"{label}\nn = {n[g]}", transform=ax.transAxes, ha="right", va="center",
                 fontsize=TICK, color=GROUP_COLOURS[g], fontweight="bold")
         # colour bar for this row, in the map's own units
         pos = ax.get_position()
         cax = fig.add_axes([0.915, pos.y0 + pos.height * 0.12, 0.01, pos.height * 0.76])
-        sm = matplotlib.cm.ScalarMappable(cmap="RdBu_r", norm=matplotlib.colors.Normalize(-vmax, vmax))
+        sm = matplotlib.cm.ScalarMappable(cmap=OCC_CMAP, norm=matplotlib.colors.Normalize(-vmax, vmax))
         cb = fig.colorbar(sm, cax=cax, ticks=[-vmax, 0, vmax])
         cb.ax.set_yticklabels([f"{-vmax:.2f}", "0", f"{vmax:.2f}"], fontsize=TICK - 1.5)
         cb.outline.set_visible(False)
@@ -139,7 +143,7 @@ def main():
 
     test_dir = occlusion_dir(run, None)
     maps = {g: image.load_img(str(test_dir / f"group_mean_{g}.nii.gz")) for g, _ in GROUPS}
-    mask_img = load_mask(Path(args.meta_mask), maps["TP"])
+    mask_img = load_mask(Path(args.meta_mask), maps["TP"]) if args.meta_mask else None
     t_test = pd.read_csv(test_dir / "centaur_shares_by_group.csv", index_col=0)
     t_ext = pd.read_csv(occlusion_dir(run, args.ext) / "centaur_shares_by_group.csv", index_col=0)
     n = t_test["n"].dropna().astype(int).to_dict()
@@ -158,7 +162,7 @@ def main():
         axr.set_yticklabels([])
         handles = [plt.Rectangle((0, 0), 1, 1, color=GROUP_COLOURS[g]) for g, _ in GROUPS] + \
                   [Line2D([0], [0], color="0.1", lw=1.8)]
-        fig.legend(handles, [lab for _, lab in GROUPS] + ["Share of cortex volume (meta-temporal region outlined in A)"],
+        fig.legend(handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"],
                    loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.55, 0.0))
         for ax, letter in [(map_axes[0], "A"), (axl, "B")]:
             ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-62 if ax is axl else -80, 6),
