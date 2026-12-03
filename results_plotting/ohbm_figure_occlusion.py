@@ -91,7 +91,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
         if outline is not None:
             disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
         ax.text(-0.01, 0.5, f"{label}\nn = {n[g]}", transform=ax.transAxes, ha="right", va="center",
-                fontsize=TICK, color=GROUP_COLOURS[g], fontweight="bold")
+                fontsize=TICK, color="0.1", fontweight="bold")  # black: group colours would read as part of the yellow/blue scale
         # colour bar for this row, in the map's own units
         pos = ax.get_position()
         cax = fig.add_axes([0.915, pos.y0 + pos.height * 0.12, 0.01, pos.height * 0.76])
