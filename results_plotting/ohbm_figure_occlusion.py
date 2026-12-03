@@ -94,7 +94,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
                 fontsize=TICK, color="0.1", fontweight="bold")  # black: group colours would read as part of the yellow/blue scale
         # colour bar for this row, in the map's own units
         pos = ax.get_position()
-        cax = fig.add_axes([0.915, pos.y0 + pos.height * 0.12, 0.01, pos.height * 0.76])
+        cax = fig.add_axes([0.9, pos.y0 + pos.height * 0.12, 0.01, pos.height * 0.76])
         sm = matplotlib.cm.ScalarMappable(cmap=OCC_CMAP, norm=matplotlib.colors.Normalize(-vmax, vmax))
         cb = fig.colorbar(sm, cax=cax, ticks=[-vmax, 0, vmax])
         cb.ax.set_yticklabels([f"{-vmax:.2f}", "0", f"{vmax:.2f}"], fontsize=TICK - 1.5)
@@ -109,7 +109,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
     axes[0].text(0.5 / len(CUTS) + 0.055, 1.0, "R", transform=axes[0].transAxes, ha="center", va="bottom",
                  fontsize=TICK - 1, color="0.35")
     axes[0].set_title("Group-average occlusion, held-out test set", fontsize=TITLE, pad=12)
-    fig.text(0.975, (axes[-1].get_position().y0 + axes[0].get_position().y1) / 2,
+    fig.text(0.985, (axes[-1].get_position().y0 + axes[0].get_position().y1) / 2,
              "Drop in log-odds when hidden\n(each row scaled to its own maximum)", rotation=90, ha="center",
              va="center", fontsize=TICK - 1, color="0.3")
     return axes
@@ -152,7 +152,7 @@ def main():
     if args.with_shares:  # maps + evidence shares per CenTauR region (poster version)
         t_ext = pd.read_csv(occlusion_dir(run, args.ext) / "centaur_shares_by_group.csv", index_col=0)
         fig = plt.figure(figsize=(10, 7.4))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1], hspace=0.32, left=0.13, right=0.9, top=0.95, bottom=0.12)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1], hspace=0.32, left=0.155, right=0.885, top=0.95, bottom=0.12)
         map_axes = panel_maps(fig, gs[0], maps, mask_img, n)
         bottom = gs[1].subgridspec(1, 2, wspace=0.12)
         axl, axr = fig.add_subplot(bottom[0]), fig.add_subplot(bottom[1])
@@ -169,7 +169,7 @@ def main():
                         textcoords="offset points", ha="right", va="bottom", fontsize=LABEL + 2, fontweight="bold")
     else:  # abstract version: the maps only
         fig = plt.figure(figsize=(10, 4.1))
-        gs = fig.add_gridspec(1, 1, left=0.13, right=0.9, top=0.88, bottom=0.1)
+        gs = fig.add_gridspec(1, 1, left=0.155, right=0.885, top=0.88, bottom=0.1)
         panel_maps(fig, gs[0], maps, mask_img, n)
 
     big = out / "_figure_occlusion_large.png"
