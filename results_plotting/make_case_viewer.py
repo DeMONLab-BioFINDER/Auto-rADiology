@@ -12,7 +12,7 @@
          colour top = the map's 99th percentile or --color_max; vertical colour bar faded the same way on grey.
   click  the values under the cursor, and (with --regions) which FDA visual-read region it is in.
   third  (with --regions) the FDA read regions on the MNI template, in slices in the same plane as the other two
-         (default) or as a 3D brain you can turn. Each region has its own checkbox, in the label's two groups:
+         (default) or as a see-through 3D brain you can turn. Each region has its own checkbox, in the label's two groups:
          raised uptake here = positive (posterolateral temporal, occipital, parietal / precuneus; ticked on opening)
          and uptake only here = still negative (frontal, anterolateral temporal, mesial temporal).
 
@@ -842,6 +842,8 @@ views.forEach(b => b.onclick = () => {
 const fdaButtons = document.querySelectorAll("[data-fda]");
 fdaButtons.forEach(b => b.onclick = () => {
   fdaMode = b.dataset.fda;
+  // 3D: see-through template (glass brain) so the regions show inside it; slices keep the solid template
+  F.setOpacity(0, fdaMode === "3d" ? 0.3 : D.F[0].opacity);
   if (fdaMode === "3d") { F.setSliceType(4); F.setRenderAzimuthElevation(120, 15); } else F.setSliceType(view);
   fdaButtons.forEach(x => x.classList.toggle("on", x === b));
 });
