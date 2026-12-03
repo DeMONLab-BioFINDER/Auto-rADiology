@@ -18,7 +18,8 @@
 
 Page: header with the read, the model call (P >= 0.5) and whether they agree; axial / coronal / sagittal / all three
 (all brains together, axial first like the readers); a slice slider with a small template picture showing where the
-slice is (also <- -> buttons, scrolling still works); occlusion map choice (+ / -, class, off); "Whole head" shows the
+slice is (scrolling on a brain moves the slice and the slider with it; also <- -> buttons); a zoom slider (or
+pinch / ctrl + scroll); occlusion map choice (+ / -, class, off); "Whole head" shows the
 image without the brain mask (the readers saw the whole head: off-target signal in meninges / skull / sinuses then
 shows as such); "Go to" buttons jump to the strongest occlusion evidence each way; right-drag pans (NiiVue's default
 right-drag changes the contrast, which would change the colour scales), Reset view undoes zoom / pan. The layout
@@ -631,6 +632,8 @@ TEMPLATE = r"""<!doctype html>
   #slicegroup { flex: 1 1 380px; flex-wrap: nowrap; }
   #slicegroup .end { color: var(--muted); font-size: 12px; width: 38px; text-align: center; flex: none; }
   input[type=range] { flex: 1; min-width: 90px; accent-color: var(--accent); }
+  #zoom { flex: none; width: 96px; min-width: 0; }
+  #zoomtext { font-size: 13px; font-variant-numeric: tabular-nums; width: 34px; }
   #slicetext { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 86px; flex: none; }
   #locator { position: relative; height: 54px; flex: none; }
   #locator img { height: 54px; display: block; border-radius: 3px; image-rendering: auto; }
@@ -701,6 +704,8 @@ TEMPLATE = r"""<!doctype html>
       <span class="end" id="end0"></span><input type="range" id="slider" step="2" aria-label="Slice position"><span class="end" id="end1"></span>
       <button class="btn" id="next" title="One slice on (2 mm)">›</button>
       <span id="slicetext"></span></div>
+    <div class="group"><span class="glabel">Zoom</span>
+      <input type="range" id="zoom" min="1" max="5" step="0.1" value="1" aria-label="Zoom"><span id="zoomtext">1.0×</span></div>
     __TOGGLES__
     <div class="group" id="jumps"><span class="glabel">Go to</span></div>
     <div class="group"><button class="btn" id="reset" title="Undo zoom and panning">Reset view</button></div>
@@ -723,9 +728,9 @@ TEMPLATE = r"""<!doctype html>
 
   __INFO__
   <details class="card"><summary>How to use</summary><ul>
-    <li><b>Move through the brain</b> with the slider, the ‹ › buttons, or by scrolling on a brain. The little picture next to the slider shows where the slice is.</li>
+    <li><b>Move through the brain</b> by scrolling on a brain (the slider follows), with the slider, or with the ‹ › buttons. The little picture next to the slider shows where the slice is.</li>
     <li><b>Click</b> a spot to see its values above the brains. All brains follow the same spot (green cross).</li>
-    <li><b>Zoom</b> with ctrl + scroll (pinch on a trackpad), <b>pan</b> by right-dragging; <i>Reset view</i> undoes both.</li>
+    <li><b>Zoom</b> with the zoom slider or by pinching on a trackpad (ctrl + scroll with a mouse); zoom centres on the green cross. <b>Pan</b> by right-dragging; <i>Reset view</i> undoes both.</li>
     <li><b>Go to</b> jumps to the spot where hiding the scan changed the model's output most.</li>
     <li>In the <b>3D</b> FDA view, drag to turn the brain.</li></ul></details>
   <details class="card"><summary>About these views</summary><ul>
@@ -844,7 +849,43 @@ document.querySelectorAll("[data-region]").forEach(c => c.onchange = () => {
   const i = D.F.findIndex(l => l.region === +c.dataset.region);
   F.setOpacity(i, c.checked ? D.F[i].opacity : 0);
 });
-document.getElementById("reset").onclick = () => { for (const nv of all) nv.setPan2Dxyzmm([0, 0, 0, 1]); };
+document.getElementById("reset").onclick = () => { for (const nv of all) nv.setPan2Dxyzmm([0, 0, 0, 1]); showZoom(1); };
+
+// ---- scrolling and zoom ----
+// NiiVue zooms on every scroll while right-drag pans, so the page handles the wheel itself (before NiiVue sees it):
+// scroll = move through the slices (the slider follows), pinch / ctrl + scroll = zoom. The 3D FDA brain keeps NiiVue's own.
+const zoomEl = document.getElementById("zoom"), zoomText = document.getElementById("zoomtext");
+const showZoom = (z) => { zoomEl.value = z; zoomText.textContent = `${(+z).toFixed(1)}×`; };
+const flat = () => all.filter(nv => nv !== F || fdaMode === "slices");
+const setZoom = (z) => {
+  z = Math.min(Math.max(z, 1), 5);
+  for (const nv of flat()) {
+    const p = nv.scene.pan2Dxyzmm, mm = mmOf(nv), ch = p[3] - z;  // keep the green cross where it is on screen
+    if (z === 1) p.splice(0, 4, 0, 0, 0, 1); else { p[0] += ch * mm[0]; p[1] += ch * mm[1]; p[2] += ch * mm[2]; p[3] = z; }
+    nv.drawScene();
+  }
+  showZoom(z);
+};
+zoomEl.oninput = () => setZoom(+zoomEl.value);
+const AXIS_OF_TILE = { 0: 2, 1: 1, 2: 0 };  // NiiVue tile type (axial, coronal, sagittal) -> mm axis it moves through
+let wheelSum = 0;
+for (const nv of all) nv.canvas.addEventListener("wheel", (e) => {
+  if (nv === F && fdaMode === "3d") return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+  if (e.ctrlKey) { setZoom(+zoomEl.value * Math.exp(-dy * 0.01)); return; }
+  let a = AX[view];  // All three: the tile under the pointer decides the direction
+  if (view === 3) { const r = nv.canvas.getBoundingClientRect(), dpr = nv.uiData.dpr,
+                          t = nv.tileIndex(dpr * (e.clientX - r.left), dpr * (e.clientY - r.top));
+                    if (t < 0 || !(nv.screenSlices[t].axCorSag in AXIS_OF_TILE)) return;
+                    a = AXIS_OF_TILE[nv.screenSlices[t].axCorSag]; }
+  let n;  // a mouse notch (one big step) = one slice; trackpads send many small steps: one slice per ~40 px
+  if (Math.abs(dy) >= 50) { n = Math.sign(dy); wheelSum = 0; }
+  else { wheelSum += dy; n = Math.trunc(wheelSum / 40); if (!n) return; wheelSum -= n * 40; }
+  const mm = mmOf(L), [lo, hi] = D.ext[AXINFO[a].name];
+  mm[a] = Math.min(Math.max(mm[a] - 2 * Math.sign(n) * Math.min(Math.abs(n), 3), lo), hi);  // scroll up = up / front / right
+  goTo(mm);
+}, { capture: true, passive: false });
 const jumps = document.getElementById("jumps");
 if (!D.jumps.length) jumps.remove();
 for (const j of D.jumps) { const b = document.createElement("button"); b.className = `btn ${j.cls}`; b.textContent = j.label;
