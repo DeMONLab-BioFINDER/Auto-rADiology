@@ -12,7 +12,7 @@
          colour top = the map's 99th percentile or --color_max; vertical colour bar faded the same way on grey.
   click  the values under the cursor, and (with --regions) which FDA visual-read region it is in.
   third  (with --regions) the FDA read regions on the MNI template, in slices in the same plane as the other two
-         (default) or as a see-through 3D brain you can turn. Each region has its own checkbox, in the label's two groups:
+         (default) or as see-through 3D surfaces you can turn (Plotly, like plot_fda_regions.py's page). Each region has its own checkbox, in the label's two groups:
          raised uptake here = positive (posterolateral temporal, occipital, parietal / precuneus; ticked on opening)
          and uptake only here = still negative (frontal, anterolateral temporal, mesial temporal).
 
@@ -61,6 +61,8 @@ from matplotlib import colors as mcolors
 from scipy.ndimage import binary_dilation, binary_erosion, distance_transform_edt
 
 from make_niivue_viewer import NIIVUE, REGION_COLOURS, REGION_NAMES
+
+PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"  # pinned; 3D FDA view only
 
 SHOWN_FIRST = (1, 2, 3)  # FDA regions ticked on opening: the ones that make a read positive; the others can be ticked
 # TAUVID label 2.6: positive = raised neocortical uptake in PLT, occipital or parietal / precuneus (with or without
@@ -290,6 +292,21 @@ def region_zones(path: Path):
     return zones, img.affine
 
 
+def surface_volume(mask: np.ndarray, affine: np.ndarray, sigma: float, step: int = 1) -> dict:
+    """A region as a smoothed 0..255 volume cropped to its box, for a Plotly isosurface at 127.5 (= the smoothed mask
+    cut at 0.5), the same surfaces as plot_fda_regions.py's 3D page. Grid must be axis-aligned (RAS templates are)."""
+    from scipy.ndimage import gaussian_filter
+    assert np.allclose(affine[:3, :3], np.diag(np.diag(affine[:3, :3]))), "surface_volume needs an axis-aligned grid"
+    m = gaussian_filter(mask.astype(np.float32), sigma)
+    idx = np.argwhere(m > 0.05)
+    lo, hi = np.maximum(idx.min(0) - 2, 0), np.minimum(idx.max(0) + 3, m.shape)
+    sub = m[lo[0]:hi[0]:step, lo[1]:hi[1]:step, lo[2]:hi[2]:step]
+    q = np.clip(np.rint(255 * sub), 0, 255).astype(np.uint8)
+    return {"b64": base64.b64encode(q.tobytes()).decode(), "shape": list(q.shape),
+            "origin": nib.affines.apply_affine(affine, lo).round(3).tolist(),
+            "spacing": (np.diag(affine[:3, :3]) * step).round(3).tolist()}
+
+
 def template_on_grid() -> np.ndarray:
     """nilearn's MNI152 template on the model's 2 mm MNI grid (for the slice locator pictures)."""
     from nilearn import datasets
@@ -478,7 +495,7 @@ def main():
                         "cal_min": 0.0, "cal_max": 6.0, "opacity": 0.0}]
     in_brain = brain_mask(MNI_SHAPE, MNI_2MM_RAS, 2)
     ext, thumbs = locator(in_brain)
-    fda_layers = []
+    fda_layers, surfaces = [], []
     if args.regions:
         from nilearn import datasets
         tpl = datasets.load_mni152_template(resolution=2)  # 2 mm: 8x fewer voxels, fast 3D even in software rendering
@@ -494,6 +511,12 @@ def main():
         fda_layers += [{"b64": nifti_b64((reg == k).astype(np.uint8), tpl.affine), "name": f"fda{k}.nii.gz",
                         "colormap": f"fda{k}", "cal_min": 0.0, "cal_max": 1.0, "opacity": REGION_OPACITY,
                         "region": k, "start_hidden": k not in SHOWN_FIRST} for k in range(1, 7)]
+        # 3D view: smooth see-through surfaces (faint brain outline + one per region), as plot_fda_regions.py
+        bm = datasets.load_mni152_brain_mask(resolution=2)
+        surfaces = [{"name": "Brain", "colour": "#BBBBBB", "opacity": 0.08, "region": 0,
+                     **surface_volume(np.asarray(bm.dataobj) > 0, bm.affine, 1.2, step=2)}]
+        surfaces += [{"name": REGION_NAMES[k - 1], "colour": REGION_COLOURS[k - 1], "opacity": 0.6, "region": k,
+                      **surface_volume(reg == k, tpl.affine, 0.8)} for k in range(1, 7) if (reg == k).any()]
     cmaps = {"reader": reader_colormap(),
              **{f"fda{k}": colormap([(0, c), (255, c)], overlay=True) for k, c in enumerate(REGION_COLOURS, 1)}}
 
@@ -578,7 +601,7 @@ def main():
                     "brain shows as such'><input type='checkbox' data-toggle='whole'> Whole head</label></div>")
         # reader-scale bands for the live SUVR swatch: [lowest SUVR of the band, colour]
         suvr_bands = [[round(BAND_EDGES[i] * SUVR_TOP, 3), c] for i, c in enumerate(BAND_COLOURS)]
-        data = {"suvrBands": suvr_bands, "cmaps": cmaps, "L": left, "R": right, "F": fda_layers, "ext": ext, "thumbs": thumbs,
+        data = {"surfaces": surfaces, "suvrBands": suvr_bands, "cmaps": cmaps, "L": left, "R": right, "F": fda_layers, "ext": ext, "thumbs": thumbs,
                 "jumps": jump_targets(maps, in_brain),
                 "regionNames": REGION_NAMES, "regionStatus": REGION_STATUS}
         page = TEMPLATE
@@ -587,7 +610,7 @@ def main():
                      "__LEFT_BARS__": left_bar, "__LEFT_LEGEND__": left_note, "__RIGHT_BARS__": bars,
                      "__RIGHT_LEGEND__": legend_right or "No occlusion map for this scan.",
                      "__FDA_DISPLAY__": "" if fda_layers else "hidden", "__REGION_TOGGLES__": region_toggles(),
-                     "__NIIVUE__": NIIVUE, "__DATA__": json.dumps(data)}.items():
+                     "__NIIVUE__": NIIVUE, "__PLOTLY__": PLOTLY, "__DATA__": json.dumps(data)}.items():
             page = page.replace(k, v)
         out = out_dir / f"{scan_id}_viewer.html"
         out.write_text(page, encoding="utf-8")
@@ -661,6 +684,7 @@ TEMPLATE = r"""<!doctype html>
   .body { display: flex; aspect-ratio: 5 / 6; max-height: var(--brain-max); min-height: 260px; background: #000; }
   .cv { flex: 1; min-width: 0; position: relative; }
   .cv canvas { display: block; outline: none; }
+  #plot3d { position: absolute; inset: 0; background: #000; }
   .side { width: 86px; flex: none; position: relative; }
   .vbar { position: absolute; top: 26px; bottom: 26px; left: 8px; right: 0; }
   .vgrad { position: absolute; left: 0; top: 0; bottom: 0; width: 13px; border-radius: 2px; }
@@ -732,7 +756,7 @@ TEMPLATE = r"""<!doctype html>
       <div class="legend">__RIGHT_LEGEND__</div></section>
     <section class="pane card" id="fdapane" __FDA_DISPLAY__><div class="phead"><div><h2>FDA read regions</h2><div class="sub">On the MNI template · tick to show</div></div>
       <span class="seg" id="fdamode"><button data-fda="slices" class="on">Slices</button><button data-fda="3d">3D</button></span></div>
-      <div class="body"><div class="cv"><canvas id="glF" tabindex="0"></canvas></div><div class="side"></div></div>
+      <div class="body"><div class="cv"><canvas id="glF" tabindex="0"></canvas><div id="plot3d" hidden></div></div><div class="side"></div></div>
       <div class="pval" id="valF"><span class="hint">Click a spot to see its FDA region.</span></div>
       <div class="legend regions">__REGION_TOGGLES__</div></section>
   </div>
@@ -743,7 +767,7 @@ TEMPLATE = r"""<!doctype html>
     <li><b>Click</b> a spot to see its value under each brain (SUVR, occlusion, FDA region) and its position above them. All brains follow the same spot (green cross).</li>
     <li><b>Zoom</b> with the zoom slider or by pinching on a trackpad (ctrl + scroll with a mouse); zoom centres on the green cross. <b>Pan</b> by right-dragging; <i>Reset view</i> undoes both.</li>
     <li><b>Go to</b> jumps to the spot where hiding the scan changed the model's output most.</li>
-    <li>In the <b>3D</b> FDA view, drag to turn the brain.</li></ul></details>
+    <li>In the <b>3D</b> FDA view, drag to turn the brain and scroll to zoom; hover a surface for its name. The green dot is the current spot.</li></ul></details>
   <details class="card"><summary>About these views</summary><ul>
     <li><b>Reader view</b> imitates the readers' display: SUVR divided by the scan's whole-cerebellum mean, grey below 1.65 × cerebellum and coloured bands above, scale top 5.89. The readers used a hand-traced cerebellum on their own reoriented images (and white for low values); here it is the Centiloid cerebellum mask in MNI space, so it is close to what they saw, not identical.</li>
     <li><b>Occlusion</b>: each small block of the scan is hidden in turn and the change in the model's output is recorded there. Colours are scaled to this scan's 99th percentile.</li>
@@ -758,10 +782,17 @@ try { ({ Niivue } = await import("__NIIVUE__")); }
 catch (e) { statusEl.textContent = "Could not load the viewer library (this page needs internet once)."; statusEl.className = "err"; throw e; }
 
 const toUrl = (b64) => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]));
+let wheelHandler = null;  // set once all brains are loaded
 const makeViewer = async (id, layers, opts) => {
   // isNearestInterpolation: each 2 mm voxel one flat block, like the occlusion PNGs (no blur between voxels)
   const nv = new Niivue({ backColor: [0, 0, 0, 1], isColorbar: false, isOrientCube: false, crosshairColor: [0.27, 0.88, 0.35, 1],
                           dragAndDropEnabled: false, isNearestInterpolation: true, multiplanarShowRender: 0, ...opts });
+  // the page handles the wheel (see "scrolling and zoom"); until everything has loaded it does nothing, so a scroll
+  // while loading neither zooms nor moves (NiiVue would zoom). Capture listener on the canvas: runs before NiiVue's.
+  document.getElementById(id).addEventListener("wheel", (e) => {
+    if (!wheelHandler) { e.stopImmediatePropagation(); return; }
+    wheelHandler(nv, e);
+  }, { capture: true, passive: false });
   await nv.attachTo(id);
   nv.opts.dragMode = nv.dragModes.pan;  // right-drag pans (NiiVue's default changes the contrast = the colour scale)
   for (const [name, cm] of Object.entries(D.cmaps)) nv.addColormap(name, cm);
@@ -782,7 +813,7 @@ const all = [L, R, F].filter(Boolean);
 statusEl.textContent = "";
 
 // ---- position: one spot (in MNI mm) shared by all brains ----
-let view = 0, fdaMode = "slices", busy = false;
+let view = 0, fdaMode = "slices", busy = false, moveDot = () => {};  // moveDot: set by the 3D view
 const mmOf = (nv) => Array.from(nv.frac2mm(nv.scene.crosshairPos)).slice(0, 3);
 const goTo = (mm, from = null) => {
   if (busy) return; busy = true;
@@ -829,6 +860,7 @@ const update = () => {
   const mm = mmOf(L), a = AX[view];
   slider.value = mm[a]; placeLine(a, mm[a]);
   document.getElementById("slicetext").textContent = `${AXINFO[a].name} = ${sgn(mm[a])} mm`;
+  moveDot(mm);
   if (!clicked) return;
   const side = mm[0] < -1 ? "left" : mm[0] > 1 ? "right" : "midline";
   document.getElementById("readout").innerHTML =
@@ -860,17 +892,55 @@ views.forEach(b => b.onclick = () => {
   if (F && fdaMode === "slices") F.setSliceType(view);
   views.forEach(x => x.classList.toggle("on", x === b)); setupSlider();
 });
+// 3D FDA view: smooth see-through surfaces drawn by Plotly (loaded the first time 3D is opened), the same look as
+// plot_fda_regions.py's page: faint brain outline, regions at 60%, green dot = the current spot
+const plotEl = document.getElementById("plot3d");
+let plotReady = false, plotLoading = null;
+const regionOn = (k) => { const c = document.querySelector(`[data-region="${k}"]`); return !c || c.checked; };
+const isoTrace = (sf) => {
+  const v = Uint8Array.from(atob(sf.b64), ch => ch.charCodeAt(0)), [ni, nj, nk] = sf.shape, n = v.length;
+  const x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n);
+  for (let i = 0, q = 0; i < ni; i++) for (let j = 0; j < nj; j++) for (let k = 0; k < nk; k++, q++) {
+    x[q] = sf.origin[0] + i * sf.spacing[0]; y[q] = sf.origin[1] + j * sf.spacing[1]; z[q] = sf.origin[2] + k * sf.spacing[2]; }
+  return { type: "isosurface", x, y, z, value: v, isomin: 127.5, isomax: 255, surface: { count: 1 },
+           opacity: sf.opacity, colorscale: [[0, sf.colour], [1, sf.colour]], showscale: false, name: sf.name,
+           hoverinfo: "name", caps: { x: { show: false }, y: { show: false }, z: { show: false } },
+           lighting: { ambient: 0.5, diffuse: 0.8, specular: 0.2 }, visible: sf.region === 0 || regionOn(sf.region) };
+};
+const show3d = async () => {
+  if (plotReady) { Plotly.Plots.resize(plotEl); return; }
+  if (!plotLoading) plotLoading = (async () => {
+    plotEl.innerHTML = '<div class="hint" style="padding:12px">Loading 3D…</div>';
+    if (!window.Plotly) await new Promise((ok, fail) => { const sc = document.createElement("script");
+      sc.src = "__PLOTLY__"; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
+    plotEl.innerHTML = "";
+    const mm = mmOf(L), axis = { visible: false };
+    await Plotly.newPlot(plotEl, [...D.surfaces.map(isoTrace),
+      { type: "scatter3d", mode: "markers", x: [mm[0]], y: [mm[1]], z: [mm[2]], name: "Current spot", hoverinfo: "name",
+        marker: { size: 5, color: "#45e05a" } }],
+      { paper_bgcolor: "#000", showlegend: false, margin: { l: 0, r: 0, t: 0, b: 0 },
+        scene: { bgcolor: "#000", aspectmode: "data", xaxis: axis, yaxis: axis, zaxis: axis,
+                 camera: { eye: { x: -1.25, y: -0.47, z: 0.4 } } } },
+      { displaylogo: false, responsive: true, displayModeBar: false });
+    plotReady = true;
+  })().catch(() => { plotEl.innerHTML = '<div class="hint" style="padding:12px">Could not load the 3D view (needs internet once).</div>'; });
+  await plotLoading;
+};
+moveDot = (mm) => { if (plotReady && fdaMode === "3d")
+  Plotly.restyle(plotEl, { x: [[mm[0]]], y: [[mm[1]]], z: [[mm[2]]] }, [D.surfaces.length]); };
 const fdaButtons = document.querySelectorAll("[data-fda]");
 fdaButtons.forEach(b => b.onclick = () => {
   fdaMode = b.dataset.fda;
-  // 3D: see-through template (glass brain) so the regions show inside it; slices keep the solid template
-  F.setOpacity(0, fdaMode === "3d" ? 0.3 : D.F[0].opacity);
-  if (fdaMode === "3d") { F.setSliceType(4); F.setRenderAzimuthElevation(120, 15); } else F.setSliceType(view);
+  const in3d = fdaMode === "3d";
+  plotEl.hidden = !in3d; F.canvas.style.visibility = in3d ? "hidden" : "";
+  if (in3d) show3d(); else F.setSliceType(view);
   fdaButtons.forEach(x => x.classList.toggle("on", x === b));
 });
 document.querySelectorAll("[data-region]").forEach(c => c.onchange = () => {
   const i = D.F.findIndex(l => l.region === +c.dataset.region);
   F.setOpacity(i, c.checked ? D.F[i].opacity : 0);
+  const t = D.surfaces.findIndex(sf => sf.region === +c.dataset.region);
+  if (plotReady && t >= 0) Plotly.restyle(plotEl, { visible: c.checked }, [t]);
 });
 document.getElementById("reset").onclick = () => { for (const nv of all) nv.setPan2Dxyzmm([0, 0, 0, 1]); showZoom(1); };
 
@@ -881,10 +951,10 @@ const zoomEl = document.getElementById("zoom"), zoomText = document.getElementBy
 const showZoom = (z) => { zoomEl.value = z; zoomText.textContent = `${(+z).toFixed(1)}×`; };
 const flat = () => all.filter(nv => nv !== F || fdaMode === "slices");
 const setZoom = (z) => {
-  z = Math.min(Math.max(z, 1), 5);
+  z = Math.round(Math.min(Math.max(z, 1), 5) * 10) / 10;  // slider steps of 0.1, so 1.0 is always reachable
   for (const nv of flat()) {
     const p = nv.scene.pan2Dxyzmm, mm = mmOf(nv), ch = p[3] - z;  // keep the green cross where it is on screen
-    if (z === 1) p.splice(0, 4, 0, 0, 0, 1); else { p[0] += ch * mm[0]; p[1] += ch * mm[1]; p[2] += ch * mm[2]; p[3] = z; }
+    if (z === 1) { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 1; } else { p[0] += ch * mm[0]; p[1] += ch * mm[1]; p[2] += ch * mm[2]; p[3] = z; }
     nv.drawScene();
   }
   showZoom(z);
@@ -892,8 +962,7 @@ const setZoom = (z) => {
 zoomEl.oninput = () => setZoom(+zoomEl.value);
 const AXIS_OF_TILE = { 0: 2, 1: 1, 2: 0 };  // NiiVue tile type (axial, coronal, sagittal) -> mm axis it moves through
 let wheelSum = 0;
-for (const nv of all) nv.canvas.addEventListener("wheel", (e) => {
-  if (nv === F && fdaMode === "3d") return;
+wheelHandler = (nv, e) => {
   e.preventDefault(); e.stopImmediatePropagation();
   const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
   if (e.ctrlKey) { setZoom(+zoomEl.value * Math.exp(-dy * 0.01)); return; }
@@ -908,7 +977,7 @@ for (const nv of all) nv.canvas.addEventListener("wheel", (e) => {
   const mm = mmOf(L), [lo, hi] = D.ext[AXINFO[a].name];
   mm[a] = Math.min(Math.max(mm[a] - 2 * Math.sign(n) * Math.min(Math.abs(n), 3), lo), hi);  // scroll up = up / front / right
   goTo(mm);
-}, { capture: true, passive: false });
+};
 const jumps = document.getElementById("jumps");
 if (!D.jumps.length) jumps.remove();
 for (const j of D.jumps) { const b = document.createElement("button"); b.className = `btn ${j.cls}`; b.textContent = j.label;
