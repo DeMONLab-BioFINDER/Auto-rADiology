@@ -641,7 +641,12 @@ TEMPLATE = r"""<!doctype html>
   #readout { display: flex; flex-wrap: wrap; gap: 4px 26px; padding: 7px 12px; margin: 8px 0; min-height: 36px;
              font-size: 13px; font-variant-numeric: tabular-nums; }
   #readout .k { color: var(--muted); margin-right: 6px; }
-  #readout .hint { color: var(--muted); }
+  #readout .hint, .pval .hint { color: var(--muted); }
+  .pval { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; padding: 7px 12px; min-height: 36px;
+          border-bottom: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .pval .k { color: var(--muted); }
+  .pval b { font-size: 15px; font-weight: 600; }
+  .pval .up { color: #ff9a3c; } .pval .down { color: #5fb4ff; } .pval .note { color: var(--muted); font-size: 12.5px; }
   #panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px;
            align-items: start; }
   .pane { overflow: hidden; display: flex; flex-direction: column; }
@@ -711,25 +716,28 @@ TEMPLATE = r"""<!doctype html>
     <div class="group"><button class="btn" id="reset" title="Undo zoom and panning">Reset view</button></div>
   </div>
 
-  <div id="readout" class="card"><span class="hint">Click a spot on any brain to see its values here.</span></div>
+  <div id="readout" class="card"><span class="hint">Click a spot on any brain: its position shows here, and each brain's value under that brain.</span></div>
 
   <div id="panes">
     <section class="pane card"><div class="phead"><div><h2>__LEFT_TITLE__</h2><div class="sub">__LEFT_SUB__</div></div></div>
       <div class="body"><div class="cv"><canvas id="glL" tabindex="0"></canvas></div><div class="side">__LEFT_BARS__</div></div>
+      <div class="pval" id="valL"><span class="hint">Click a spot to see the SUVR there.</span></div>
       <div class="legend">__LEFT_LEGEND__</div></section>
     <section class="pane card"><div class="phead"><div><h2>Model view</h2><div class="sub">Model input with its occlusion map</div></div></div>
       <div class="body"><div class="cv"><canvas id="glR" tabindex="0"></canvas></div><div class="side">__RIGHT_BARS__</div></div>
+      <div class="pval" id="valR"><span class="hint">Click a spot to see the occlusion value there.</span></div>
       <div class="legend">__RIGHT_LEGEND__</div></section>
     <section class="pane card" id="fdapane" __FDA_DISPLAY__><div class="phead"><div><h2>FDA read regions</h2><div class="sub">On the MNI template · tick to show</div></div>
       <span class="seg" id="fdamode"><button data-fda="slices" class="on">Slices</button><button data-fda="3d">3D</button></span></div>
       <div class="body"><div class="cv"><canvas id="glF" tabindex="0"></canvas></div><div class="side"></div></div>
+      <div class="pval" id="valF"><span class="hint">Click a spot to see its FDA region.</span></div>
       <div class="legend regions">__REGION_TOGGLES__</div></section>
   </div>
 
   __INFO__
   <details class="card"><summary>How to use</summary><ul>
     <li><b>Move through the brain</b> by scrolling on a brain (the slider follows), with the slider, or with the ‹ › buttons. The little picture next to the slider shows where the slice is.</li>
-    <li><b>Click</b> a spot to see its values above the brains. All brains follow the same spot (green cross).</li>
+    <li><b>Click</b> a spot to see its value under each brain (SUVR, occlusion, FDA region) and its position above them. All brains follow the same spot (green cross).</li>
     <li><b>Zoom</b> with the zoom slider or by pinching on a trackpad (ctrl + scroll with a mouse); zoom centres on the green cross. <b>Pan</b> by right-dragging; <i>Reset view</i> undoes both.</li>
     <li><b>Go to</b> jumps to the spot where hiding the scan changed the model's output most.</li>
     <li>In the <b>3D</b> FDA view, drag to turn the brain.</li></ul></details>
@@ -820,16 +828,23 @@ const update = () => {
   document.getElementById("slicetext").textContent = `${AXINFO[a].name} = ${sgn(mm[a])} mm`;
   if (!clicked) return;
   const side = mm[0] < -1 ? "left" : mm[0] > 1 ? "right" : "midline";
-  const parts = [item("Position", `${side} · x ${sgn(mm[0])}, y ${sgn(mm[1])}, z ${sgn(mm[2])} mm`)];
+  document.getElementById("readout").innerHTML =
+    item("Position", `${side} · x ${sgn(mm[0])}, y ${sgn(mm[1])}, z ${sgn(mm[2])} mm`);
+  // each brain's own value, under that brain
+  const put = (id, html) => { const el = document.getElementById(id); if (el && html !== null) el.innerHTML = html; };
   const s = val(L, "suvr_full.nii.gz");
-  if (s !== null) parts.push(item("SUVR", `${s.toFixed(2)} × cerebellum` + (s >= 1.65 ? " (above 1.65)" : "")));
-  const pn = val(R, "pos_vs_neg.nii.gz");
-  if (pn !== null) parts.push(item("Occlusion", `${pn > 0 ? "+" : ""}${fmt(pn)}` + (pn > 0 ? " → towards +" : pn < 0 ? " → towards −" : "")));
-  const c = val(R, "class.nii.gz"); if (c !== null) parts.push(item("Class map", fmt(c)));
+  put("valL", s === null ? null : `<span class="k">SUVR</span><b class="${s >= 1.65 ? "up" : ""}">${s.toFixed(2)}</b>` +
+    `<span class="note">× cerebellum · ${s >= 1.65 ? "above" : "below"} the readers' 1.65</span>`);
+  const pn = val(R, "pos_vs_neg.nii.gz"), c = val(R, "class.nii.gz");
+  if (mapOn === "off") put("valR", `<span class="hint">Occlusion map off.</span>`);
+  else if (mapOn === "class" && c !== null) put("valR", `<span class="k">Class map</span><b>${fmt(c)}</b>`);
+  else if (pn !== null) put("valR", `<span class="k">Occlusion</span>` +
+    `<b class="${pn > 0 ? "up" : pn < 0 ? "down" : ""}">${pn > 0 ? "+" : ""}${fmt(pn)}</b>` +
+    `<span class="note">${pn > 0 ? "pulls towards +" : pn < 0 ? "pulls towards −" : "no pull"}</span>`);
   const z = val(L, "zones.nii.gz");
   if (z !== null) { const k = Math.round(z);
-    parts.push(item("FDA region", k > 0 ? `${D.regionNames[k - 1]} <span class="k">(${D.regionStatus[k]})</span>` : "none here")); }
-  document.getElementById("readout").innerHTML = parts.join("");
+    put("valF", k > 0 ? `<b>${D.regionNames[k - 1]}</b><span class="note">${D.regionStatus[k]}</span>`
+                      : `<span class="k">Outside the FDA regions</span>`); }
 };
 
 // ---- buttons ----
@@ -898,7 +913,7 @@ const shown = (t) => { if (t !== "whole") return t === mapOn;
   const c = document.querySelector(`[data-toggle="${t}"]`); return !c || c.checked; };
 const mapButtons = document.querySelectorAll("[data-map]");
 mapButtons.forEach(b => b.onclick = () => { mapOn = b.dataset.map;
-  mapButtons.forEach(x => x.classList.toggle("on", x === b)); applyLayers(); });
+  mapButtons.forEach(x => x.classList.toggle("on", x === b)); applyLayers(); update(); });
 const applyLayers = () => {  // a layer shows if its checkbox is ticked; a hidden map's colour bar is hidden too
   for (const [nv, layers] of [[L, D.L], [R, D.R]])
     layers.forEach((l, i) => { if (l.toggle) nv.setOpacity(i, shown(l.toggle) ? l.opacity : 0); });
