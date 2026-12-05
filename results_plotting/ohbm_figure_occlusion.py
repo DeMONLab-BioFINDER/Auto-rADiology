@@ -124,7 +124,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
                  fontsize=TICK - 1, color="0.35")
     axes[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=12)  # n per row in the row labels
     fig.text(0.985, (axes[-1].get_position().y0 + axes[0].get_position().y1) / 2,
-             "Drop in log-odds when hidden\n(each row scaled to its own maximum)", rotation=90, ha="center",
+             "Drop in log-odds when hidden", rotation=90, ha="center",  # per-row scaling is in the caption
              va="center", fontsize=TICK - 1, color="0.3")
     return axes
 
