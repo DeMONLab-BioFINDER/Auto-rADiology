@@ -37,7 +37,7 @@ import seaborn as sns
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch
 from PIL import Image
-from sklearn.metrics import roc_auc_score, roc_curve
+from sklearn.metrics import cohen_kappa_score, roc_auc_score, roc_curve
 from statsmodels.stats.contingency_tables import mcnemar
 
 from plot_utils import CENTAUR_FTP_CTRZ2_SUVR, CUSTOM_PALETTE, external_name, find_demo_csv, resolve_path, wilson_interval
@@ -51,6 +51,10 @@ BINS = [(-np.inf, 1.2, "< 1.2"), (1.2, 1.3, "1.2–1.3"), (1.3, 1.4, "1.3–1.4"
 REGION_NAMES = {"MetaTemporal": "Meta-temporal", "Universal": "Universal", "TemporoParietal": "Temporoparietal",
                 "MesialTemporal": "Mesial temporal", "Frontal": "Frontal"}
 BORDERLINE = (1.3, 1.5)  # pre-specified meta-temporal range for the McNemar test (meta-temporal only)
+# --plain_legend: a one-line legend under the figure instead of the checkmark table (which covers the bars)
+PLAIN_LEGEND = False
+PLAIN_LABELS = {"model vs read": "Model vs visual read", "cut-off vs read": "SUVR cut-off vs visual read",
+                "model vs cut-off": "Model vs SUVR cut-off"}
 SETS = {"test": "Held-out test", "avid": "External"}  # "avid" = the external set (--ext_dataset), whichever it is
 EXT = "AVID"
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # the plot_utils sizes, scaled down to fit three panels
@@ -85,6 +89,9 @@ def parse_args():
     p.add_argument("--region", default="MetaTemporal", choices=list(REGION_NAMES),
                    help="SUVR region for panel C (default meta-temporal; e.g. Universal -> figure1_universal.png).")
     p.add_argument("--out_dir", default=None)
+    p.add_argument("--plain_legend", action="store_true",
+                   help="One-line legend under the figure instead of the checkmark table in panel C "
+                        "(saved as <figure>_plain.png, so the default version is kept).")
     return p.parse_args()
 
 
@@ -129,12 +136,18 @@ def agreement(d: pd.DataFrame) -> pd.DataFrame:
 
 def panel_roc(ax, data: dict):
     d = data[next(iter(data))]  # the first set (test, or AVID when drawn on its own)
-    # the model, and classifying by a cut-off on the region's SUVR, swept over every cut-off value
-    # (threshold-free comparison; pink like the cut-off line in C)
-    for score, colour, name in [("prob", CUSTOM_PALETTE[0], "Model"),
-                                ("suvr", CUSTOM_PALETTE[1], cutoff_name())]:
+    # curves: the model's probability and the region's continuous SUVR, each swept over every cut-off
+    # (threshold-free comparison; pink like the cut-off line in C). Points: the two fixed cut-offs actually used
+    # (model 0.5, SUVR CTRz 2), each one point on its own curve
+    neg, pos = d["y"] == 0, d["y"] == 1
+    region = REGION_NAMES.get(REGION, REGION)
+    for score, call, colour, name, point in [("prob", "pred", CUSTOM_PALETTE[0], "Model", "Model, threshold 0.5"),
+                                             ("suvr", "rule", CUSTOM_PALETTE[1], f"{region} SUVR",
+                                              f"SUVR cut-off {CUTOFF:.2f} (CTRz 2)")]:
         fpr, tpr, _ = roc_curve(d["y"], d[score])
-        ax.plot(fpr, tpr, color=colour, linewidth=2.2, label=f"{name} (AUC = {roc_auc_score(d['y'], d[score]):.3f})")
+        ax.plot(fpr, tpr, color=colour, linewidth=2.2, label=f"{name} (AUC = {roc_auc_score(d['y'], d[score]):.2f})")
+        ax.plot(d.loc[neg, call].mean(), d.loc[pos, call].mean(), ls="None", marker="o", ms=8, color=colour,
+                mec="white", mew=1.3, zorder=5, label=point)
     ax.plot([0, 1], [0, 1], linestyle="--", color="gray", linewidth=1.2, alpha=0.6)
     ax.set(xlim=(-0.02, 1.02), ylim=(-0.02, 1.02))
     style(ax, "ROC curves", "Disagreement with Read −", "Agreement with Read +")
@@ -150,7 +163,9 @@ def panel_confusion(ax, d: pd.DataFrame, title: str):
         for j in range(2):
             ax.text(j, i, str(cm[i, j]), ha="center", va="center", fontsize=LABEL + 2,
                     color="white" if cm[i, j] > cm.max() / 2 else "black")
-    style(ax, title, "Model", "Visual read")
+    # cohort size and agreement with the read in the title, as the lab's abstract figures name N in each panel
+    kappa = cohen_kappa_score(d["y"], d["pred"])
+    style(ax, f"{title}\nn = {len(d)}, κ = {kappa:.2f}", "Model", "Visual read")
     ax.grid(False)
 
 
@@ -197,15 +212,17 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
     for pair, colour in [("model vs cut-off", CUSTOM_PALETTE[5]), ("cut-off vs read", CUSTOM_PALETTE[1]),
                          ("model vs read", CUSTOM_PALETTE[3])]:
         r = rows[rows["pair"] == pair].set_index("bin").reindex(labels)
-        ax.plot(x, 100 * r["agree"].to_numpy(), marker="o", markersize=6, linewidth=2.2, color=colour, zorder=3)
+        ax.plot(x, 100 * r["agree"].to_numpy(), marker="o", markersize=6, linewidth=2.2, color=colour, zorder=3,
+                label=PLAIN_LABELS[pair])
     ax.set_zorder(ax2.get_zorder() + 1)
     ax.patch.set_visible(False)
-    ax.set_xticks(x, labels)
+    # number of scans under each bin label: the high-tau bins are small in the external set
+    ax.set_xticks(x, [f"{lab}\nn = {int(k)}" if pd.notna(k) else lab for lab, k in zip(labels, n)])
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
     b = d[(d["suvr"] >= BORDERLINE[0]) & (d["suvr"] < BORDERLINE[1])]
     am, ar, p = (b["pred"] == b["y"]).mean(), (b["rule"] == b["y"]).mean(), mcnemar_p(b)
     style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut-off {CUTOFF:.2f} = CTRz 2)", "Agreement (%)")
-    if legend:
+    if legend and not PLAIN_LEGEND:
         checkmark_table(ax)
     if REGION != "MetaTemporal":
         return {}
@@ -217,7 +234,8 @@ def main():
     run = Path(args.run_dir).resolve()
     out = Path(args.out_dir) if args.out_dir else run / "figures" / "ohbm"
     out.mkdir(parents=True, exist_ok=True)
-    global REGION, CUTOFF, EXT
+    global REGION, CUTOFF, EXT, PLAIN_LEGEND
+    PLAIN_LEGEND = args.plain_legend
     EXT = external_name(args.ext_dataset)  # AVID, OASIS, ...
     REGION, CUTOFF = args.region, CENTAUR_FTP_CTRZ2_SUVR[args.region]
     data = {which: load(run, which, args) for which in SETS if which in args.sets}
@@ -225,32 +243,39 @@ def main():
     ext = EXT.lower()
     name = {("test",): f"figure1{suffix}.png", ("avid",): f"figure1{suffix}_{ext}.png"}.get(
         tuple(data), f"figure1{suffix}_with_{ext}.png")
+    if PLAIN_LEGEND:
+        name = name.replace(".png", "_plain.png")
 
     sns.set_theme(style="whitegrid", palette=CUSTOM_PALETTE)  # the style of the other results_plotting figures
     # layout of the amyloid figure: confusion matrix and ROC on top, the agreement panel wide underneath
+    bot = 0.15 if PLAIN_LEGEND else 0.1  # room for the "n = " line under the bin labels (and the legend)
     if len(data) == 1:
         fig = plt.figure(figsize=(10, 7.6))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.1, right=0.92, top=0.95, bottom=0.08)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.1, right=0.92, top=0.95, bottom=bot)
         top = gs[0].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.35)
         bottom = [gs[1]]
     else:
         fig = plt.figure(figsize=(10, 8.4))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1], hspace=0.38, left=0.06, right=0.94, top=0.94, bottom=0.08)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1], hspace=0.38, left=0.06, right=0.94, top=0.94, bottom=bot)
         top = gs[0].subgridspec(1, 3, width_ratios=[0.85, 0.85, 1.2], wspace=0.4)
         bottom = gs[1].subgridspec(1, 2, wspace=0.38)
 
     for k, which in enumerate(data):
-        title = "Confusion matrix" + ("" if len(data) == 1 else f", {'test' if which == 'test' else EXT}")
+        set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)  # cohort named in every panel
+        title = f"Confusion matrix, {set_name}"
         panel_confusion(fig.add_subplot(top[k]), data[which], title)
     panel_roc(fig.add_subplot(top[len(data)]), data)
     tests, numbers = [], []
     for k, which in enumerate(data):
         ax = fig.add_subplot(bottom[k])
         rows = agreement(data[which])
-        title = f"Agreement by {REGION_NAMES.get(REGION, REGION).lower()} SUVR" + \
-            ("" if len(data) == 1 else f", {'test' if which == 'test' else EXT}")
+        set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)
+        title = f"Agreement by {REGION_NAMES.get(REGION, REGION).lower()} SUVR, {set_name}"
         tests.append({"set": which, **panel_agreement(ax, rows, data[which], title, legend=(k == len(data) - 1))})
         numbers.append(rows.assign(set=which))
+    if PLAIN_LEGEND:  # under the agreement panel(s), clear of the bars and lines
+        fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=LEGEND, frameon=False,
+                   bbox_to_anchor=(0.5, 0.0))
     axes = [a for a in fig.axes if a.get_label() != "<colorbar>"]
     for ax, letter in zip([a for a in axes if not a.get_ylabel().startswith("Percentage")], "ABCDE"):
         ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-14, 8), textcoords="offset points",

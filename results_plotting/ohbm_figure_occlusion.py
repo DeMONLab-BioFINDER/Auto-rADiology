@@ -29,7 +29,7 @@ from matplotlib.lines import Line2D
 from nilearn import image, plotting
 from PIL import Image
 
-from occlusion_group_maps import OCC_CMAP  # same colours as the per-scan and group occlusion maps
+from occlusion_group_maps import FADE, OCC_CMAP  # same colours and fade as the per-scan and group occlusion maps
 from plot_utils import CUSTOM_PALETTE
 
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # as ohbm_figure1.py
@@ -69,6 +69,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
     slice column once, one L/R marker, and a numeric colour bar per row (each row scaled to its own maximum)."""
     from nilearn import datasets
     bg = datasets.load_mni152_template(resolution=1)
+    brain = np.asarray(datasets.load_mni152_brain_mask(resolution=1).dataobj) > 0
     # outline on a 1 mm grid, lightly smoothed, so it is not drawn as 2 mm steps
     outline = None if mask_img is None else image.smooth_img(
         image.resample_to_img(mask_img, bg, interpolation="continuous", force_resample=True, copy_header=True), fwhm=2)
@@ -84,10 +85,17 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
         # plus 3 mm display smoothing (occlusion patches are 8 mm), so the maps do not end in a hard brain-mask edge
         shown = image.resample_to_img(image.smooth_img(maps[g], fwhm=3), bg, interpolation="continuous",
                                       force_resample=True, copy_header=True)
-        disp = plotting.plot_stat_map(shown, bg_img=bg, display_mode="z", cut_coords=CUTS, axes=ax, cmap=OCC_CMAP,
-                                      vmax=vmax, symmetric_cbar=True, threshold=vmax * 0.08, colorbar=False,
-                                      black_bg=False, draw_cross=False, annotate=False, dim=-0.3,
-                                      resampling_interpolation="continuous")
+        shown = nib.Nifti1Image((shown.get_fdata() * brain).astype(np.float32), shown.affine)  # colour only in the brain
+        kw = dict(bg_img=bg, display_mode="z", cut_coords=CUTS, axes=ax, cmap=OCC_CMAP, vmax=vmax,
+                  symmetric_cbar=True, threshold=vmax * 0.08, colorbar=False, black_bg=False, draw_cross=False,
+                  annotate=False, dim=-0.3, resampling_interpolation="continuous")
+        # weak values fade out, as in occlusion_group_maps.py and the per-scan maps (opacity follows strength,
+        # solid from FADE x the top of the scale), instead of ending in a hard, fully opaque edge at the threshold
+        fade = nib.Nifti1Image(np.nan_to_num(np.abs(shown.get_fdata())).astype(np.float32), shown.affine)
+        try:
+            disp = plotting.plot_stat_map(shown, transparency=fade, transparency_range=[0.0, FADE * vmax], **kw)
+        except TypeError:  # nilearn < 0.11: no transparency, plain colours
+            disp = plotting.plot_stat_map(shown, **kw)
         if outline is not None:
             disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
         ax.text(-0.01, 0.5, f"{label}\nn = {n[g]}", transform=ax.transAxes, ha="right", va="center",
@@ -99,6 +107,12 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
         cb = fig.colorbar(sm, cax=cax, ticks=[-vmax, 0, vmax])
         cb.ax.set_yticklabels([f"{-vmax:.2f}", "0", f"{vmax:.2f}"], fontsize=TICK - 1.5)
         cb.outline.set_visible(False)
+        # the bar fades the same way as the maps, on the template's grey (as in occlusion_group_maps.py)
+        vals = np.linspace(-vmax, vmax, 256)[:, None]
+        rgba = OCC_CMAP(matplotlib.colors.Normalize(-vmax, vmax)(vals))
+        rgba[..., 3] = np.clip(np.abs(vals) / (FADE * vmax), 0, 1)
+        cax.imshow(np.full((256, 1, 3), 0.75), aspect="auto", origin="lower", extent=[0, 1, -vmax, vmax], zorder=2)
+        cax.imshow(rgba, aspect="auto", origin="lower", extent=[0, 1, -vmax, vmax], zorder=3)
         axes.append(ax)
     # z of each slice column, once, under the last row; one L/R marker on the first slice
     for j, z in enumerate(CUTS):
@@ -108,7 +122,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
                  fontsize=TICK - 1, color="0.35")
     axes[0].text(0.5 / len(CUTS) + 0.055, 1.0, "R", transform=axes[0].transAxes, ha="center", va="bottom",
                  fontsize=TICK - 1, color="0.35")
-    axes[0].set_title("Group-average occlusion, held-out test set", fontsize=TITLE, pad=12)
+    axes[0].set_title(f"Group-average occlusion maps, held-out test set (n = {sum(n.values())})", fontsize=TITLE, pad=12)
     fig.text(0.985, (axes[-1].get_position().y0 + axes[0].get_position().y1) / 2,
              "Drop in log-odds when hidden\n(each row scaled to its own maximum)", rotation=90, ha="center",
              va="center", fontsize=TICK - 1, color="0.3")
@@ -156,8 +170,8 @@ def main():
         map_axes = panel_maps(fig, gs[0], maps, mask_img, n)
         bottom = gs[1].subgridspec(1, 2, wspace=0.12)
         axl, axr = fig.add_subplot(bottom[0]), fig.add_subplot(bottom[1])
-        panel_shares(axl, t_test, "Held-out test set")
-        panel_shares(axr, t_ext, f"{ext_label} (unseen)")
+        panel_shares(axl, t_test, f"Held-out test set (n = {int(t_test['n'].sum())})")
+        panel_shares(axr, t_ext, f"{ext_label}, unseen (n = {int(t_ext['n'].sum())})")
         axl.set_ylabel("Share of cortical evidence (%)", fontsize=LABEL)
         axr.set_yticklabels([])
         handles = [plt.Rectangle((0, 0), 1, 1, color=GROUP_COLOURS[g]) for g, _ in GROUPS] + \
