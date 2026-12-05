@@ -10,8 +10,8 @@ SUVR (threshold-free comparison), C agreement panel underneath.
   C  Agreement by meta-temporal SUVR level (with AVID: C test, D AVID): three lines, as in the lab's amyloid
      visual-read figure (Vogel lab, PALS application Fig. 1C): model vs cut-off, read vs cut-off, model vs read
      (cut-off = CenTauR CTRz 2 = meta-temporal SUVR 1.34), over grey bars of the share of scans per bin.
-     Bins: < 1.2, 1.2-1.3, 1.3-1.4 (contains the cut-off), 1.4-1.6, >= 1.6, every one with >= 29 test scans
-     (0.1-wide bins in the high-tau tail hold 15-25 scans, where one scan moves a point by 4-6 points). --region Universal (or another CenTauR
+     Bins at CenTauRz 0, 1, 2, 3 (Meta Temporal SUVR < 1.19, 1.19-1.26, 1.26-1.34, 1.34-1.42, >= 1.42): the two
+     middle bins are the borderline band of the text, with the cut point between them; tick labels in SUVR only. --region Universal (or another CenTauR
      region) draws the same figure with that region's SUVR and CTRz-2 cut-off. The test of model vs cut point (exact McNemar, Meta Temporal only) is
      in the prespecified borderline band CenTauRz 1-3 (SUVR 1.264-1.419; sensitivity: cut point +/-4%), saved in
      figure1_borderline_test.csv (for the text, not drawn).
@@ -46,9 +46,11 @@ from regress_model_output_visual_read import find_ext_demo
 
 # set in main() from --region: the SUVR column, its CTRz-2 cut-off and the bins (from the test set's distribution)
 REGION, CUTOFF = "MetaTemporal", CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
-# fixed bins, every one with >= 29 test scans; the cut-off bin (1.3-1.4) on its own
-BINS = [(-np.inf, 1.2, "< 1.2"), (1.2, 1.3, "1.2–1.3"), (1.3, 1.4, "1.3–1.4"), (1.4, 1.6, "1.4–1.6"),
-        (1.6, np.inf, "≥ 1.6")]
+# Panel C bins: edges at CenTauRz 0, 1, 2, 3 (converted to the region's SUVR with the published FTP equation), so the
+# two middle bins are the borderline band (CenTauRz 1-3) used in the text and the cut point (CenTauRz 2) lies between
+# them. Set in main() for --region; each bin = (lo, hi, SUVR label, CenTauRz label).
+BIN_EDGES_CTRZ = (0.0, 1.0, 2.0, 3.0)
+BINS: list = []
 # CenTauR ROI names as written in Karagianni et al. 2026 (J Nucl Med)
 REGION_NAMES = {"MetaTemporal": "Meta Temporal", "Universal": "Universal", "TemporoParietal": "Temporo-Parietal",
                 "MesialTemporal": "Mesial Temporal", "Frontal": "Frontal"}
@@ -131,7 +133,7 @@ def mcnemar_p(b: pd.DataFrame) -> float:
 
 def agreement(d: pd.DataFrame) -> pd.DataFrame:
     rows = []
-    for lo, hi, label in BINS:
+    for lo, hi, label, _ in BINS:
         b = d[(d["suvr"] >= lo) & (d["suvr"] < hi)]
         for pair, a, c in [("model vs read", b["pred"], b["y"]), ("cut-off vs read", b["rule"], b["y"]),
                            ("model vs cut-off", b["pred"], b["rule"])]:
@@ -224,8 +226,8 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
                 label=PLAIN_LABELS[pair])
     ax.set_zorder(ax2.get_zorder() + 1)
     ax.patch.set_visible(False)
-    # number of scans under each bin label: the high-tau bins are small in the external set
-    ax.set_xticks(x, [f"{lab}\nn = {int(k)}" if pd.notna(k) else lab for lab, k in zip(labels, n)])
+    # SUVR ranges only (the edges are CenTauRz 0-3; said in the caption); the grey bars show how many scans per bin
+    ax.set_xticks(x, labels)
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
     style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut point {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
     if legend and not PLAIN_LEGEND:
@@ -236,6 +238,16 @@ def ctrz_to_suvr(z: float, region: str) -> float:
     """SUVR for a CenTauRz value with the published flortaucipir equation (CTRz = slope * SUVR - intercept)."""
     slope, intercept = CENTAUR_FTP_EQUATIONS[region]
     return (z + intercept) / slope
+
+
+def make_bins(region: str) -> list:
+    """Bins with edges at CenTauRz 0, 1, 2, 3 for this region: (lo, hi, SUVR label, CenTauRz label)."""
+    e = [ctrz_to_suvr(z, region) for z in BIN_EDGES_CTRZ]
+    z = [f"{v:g}" for v in BIN_EDGES_CTRZ]
+    bins = [(-np.inf, e[0], f"< {e[0]:.2f}", f"< {z[0]}")]
+    bins += [(e[i], e[i + 1], f"{e[i]:.2f}–{e[i + 1]:.2f}", f"{z[i]}–{z[i + 1]}") for i in range(len(e) - 1)]
+    bins.append((e[-1], np.inf, f"≥ {e[-1]:.2f}", f"> {z[-1]}"))
+    return bins
 
 
 def borderline_tests(d: pd.DataFrame) -> list[dict]:
@@ -261,6 +273,8 @@ def main():
     PLAIN_LEGEND = args.plain_legend
     EXT = external_name(args.ext_dataset)  # AVID, OASIS, ...
     REGION, CUTOFF = args.region, CENTAUR_FTP_CTRZ2_SUVR[args.region]
+    global BINS
+    BINS = make_bins(REGION)
     data = {which: load(run, which, args) for which in SETS if which in args.sets}
     suffix = "" if REGION == "MetaTemporal" else f"_{REGION.lower()}"
     ext = EXT.lower()
