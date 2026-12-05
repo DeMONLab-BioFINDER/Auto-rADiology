@@ -34,7 +34,7 @@ from plot_utils import CUSTOM_PALETTE
 
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # as ohbm_figure1.py
 WIDTH_PX = 1000
-CUTS = [-30, -20, -10, 0, 10, 20]  # axial slices (MNI z, mm): meta temporal region and above
+CUTS = [-28, -14, 0, 14, 28, 42]  # axial slices (MNI z, mm): temporal lobe up to parietal cortex (Temporoparietal ROI)
 GROUPS = [("TP", "Model + / Read +"), ("TN", "Model − / Read −")]
 GROUP_COLOURS = {"TP": CUSTOM_PALETTE[1], "FN": CUSTOM_PALETTE[4], "TN": CUSTOM_PALETTE[0]}
 REGIONS = [("Meta-temporal", "Meta-\ntemporal"), ("Temporoparietal", "Temporo-\nparietal"),
