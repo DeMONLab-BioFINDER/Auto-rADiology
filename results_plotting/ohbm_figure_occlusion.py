@@ -37,8 +37,9 @@ WIDTH_PX = 1000
 CUTS = [-28, -14, 0, 14, 28, 42]  # axial slices (MNI z, mm): temporal lobe up to parietal cortex (Temporoparietal ROI)
 GROUPS = [("TP", "Model + / Read +"), ("TN", "Model − / Read −")]
 GROUP_COLOURS = {"TP": CUSTOM_PALETTE[1], "FN": CUSTOM_PALETTE[4], "TN": CUSTOM_PALETTE[0]}
-REGIONS = [("Meta-temporal", "Meta-\ntemporal"), ("Temporoparietal", "Temporo-\nparietal"),
-           ("Mesial temporal", "Mesial\ntemporal"), ("Frontal", "Frontal"),
+# labels: CenTauR ROI names as written in Karagianni et al. 2026 (J Nucl Med); keys = centaur_shares_by_group.csv columns
+REGIONS = [("Meta-temporal", "Meta\nTemporal"), ("Temporoparietal", "Temporo-\nParietal"),
+           ("Mesial temporal", "Mesial\nTemporal"), ("Frontal", "Frontal"),
            ("Outside CenTauR regions", "Rest of\ncortex")]
 
 

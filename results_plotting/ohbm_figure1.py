@@ -48,13 +48,14 @@ REGION, CUTOFF = "MetaTemporal", CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
 # fixed bins, every one with >= 29 test scans; the cut-off bin (1.3-1.4) on its own
 BINS = [(-np.inf, 1.2, "< 1.2"), (1.2, 1.3, "1.2–1.3"), (1.3, 1.4, "1.3–1.4"), (1.4, 1.6, "1.4–1.6"),
         (1.6, np.inf, "≥ 1.6")]
-REGION_NAMES = {"MetaTemporal": "Meta-temporal", "Universal": "Universal", "TemporoParietal": "Temporoparietal",
-                "MesialTemporal": "Mesial temporal", "Frontal": "Frontal"}
+# CenTauR ROI names as written in Karagianni et al. 2026 (J Nucl Med)
+REGION_NAMES = {"MetaTemporal": "Meta Temporal", "Universal": "Universal", "TemporoParietal": "Temporo-Parietal",
+                "MesialTemporal": "Mesial Temporal", "Frontal": "Frontal"}
 BORDERLINE = (1.3, 1.5)  # pre-specified meta-temporal range for the McNemar test (meta-temporal only)
 # --plain_legend: a one-line legend under the figure instead of the checkmark table (which covers the bars)
 PLAIN_LEGEND = False
-PLAIN_LABELS = {"model vs read": "Model vs visual read", "cut-off vs read": "SUVR cut-off vs visual read",
-                "model vs cut-off": "Model vs SUVR cut-off"}
+PLAIN_LABELS = {"model vs read": "Model vs visual read", "cut-off vs read": "SUVR cut point vs visual read",
+                "model vs cut-off": "Model vs SUVR cut point"}
 SETS = {"test": "Held-out test", "avid": "External"}  # "avid" = the external set (--ext_dataset), whichever it is
 EXT = "AVID"
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # the plot_utils sizes, scaled down to fit three panels
@@ -64,7 +65,7 @@ WIDTH_PX = 1000
 def cutoff_name() -> str:
     """One name for the SUVR cut-off everywhere in the figure (ROC legend, panel C legend). Just the region's SUVR:
     the x-axis of panel C gives the cut-off value (1.34 = CTRz 2)."""
-    return f"{REGION_NAMES.get(REGION, REGION)} SUVR dichotomy"
+    return f"{REGION_NAMES.get(REGION, REGION)} SUVR cut point"
 
 
 def style(ax, title: str, xlabel: str, ylabel: str):
@@ -141,9 +142,9 @@ def panel_roc(ax, data: dict):
     # (model 0.5, SUVR CTRz 2), each one point on its own curve
     neg, pos = d["y"] == 0, d["y"] == 1
     region = REGION_NAMES.get(REGION, REGION)
-    for score, call, colour, name, point in [("prob", "pred", CUSTOM_PALETTE[0], "Model", "Model, threshold 0.5"),
+    for score, call, colour, name, point in [("prob", "pred", CUSTOM_PALETTE[0], "Model", "Model, cut point 0.5"),
                                              ("suvr", "rule", CUSTOM_PALETTE[1], f"{region} SUVR",
-                                              f"SUVR cut-off {CUTOFF:.2f} (CTRz 2)")]:
+                                              f"SUVR cut point {CUTOFF:.2f} (CenTauRz 2)")]:
         fpr, tpr, _ = roc_curve(d["y"], d[score])
         ax.plot(fpr, tpr, color=colour, linewidth=2.2, label=f"{name} (AUC = {roc_auc_score(d['y'], d[score]):.2f})")
         ax.plot(d.loc[neg, call].mean(), d.loc[pos, call].mean(), ls="None", marker="o", ms=8, color=colour,
@@ -221,7 +222,7 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
     b = d[(d["suvr"] >= BORDERLINE[0]) & (d["suvr"] < BORDERLINE[1])]
     am, ar, p = (b["pred"] == b["y"]).mean(), (b["rule"] == b["y"]).mean(), mcnemar_p(b)
-    style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut-off {CUTOFF:.2f} = CTRz 2)", "Agreement (%)")
+    style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut point {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
     if legend and not PLAIN_LEGEND:
         checkmark_table(ax)
     if REGION != "MetaTemporal":
@@ -270,7 +271,7 @@ def main():
         ax = fig.add_subplot(bottom[k])
         rows = agreement(data[which])
         set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)
-        title = f"Agreement by {REGION_NAMES.get(REGION, REGION).lower()} SUVR, {set_name}"
+        title = f"Agreement by {REGION_NAMES.get(REGION, REGION)} SUVR, {set_name}"
         tests.append({"set": which, **panel_agreement(ax, rows, data[which], title, legend=(k == len(data) - 1))})
         numbers.append(rows.assign(set=which))
     if PLAIN_LEGEND:  # under the agreement panel(s), clear of the bars and lines
