@@ -251,12 +251,12 @@ def main():
     bot = 0.15 if PLAIN_LEGEND else 0.1  # room for the "n = " line under the bin labels (and the legend)
     if len(data) == 1:
         fig = plt.figure(figsize=(10, 7.6))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.1, right=0.92, top=0.95, bottom=bot)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.1, right=0.92, top=0.9, bottom=bot)  # top: room for the two-line panel A title
         top = gs[0].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.35)
         bottom = [gs[1]]
     else:
         fig = plt.figure(figsize=(10, 8.4))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1], hspace=0.38, left=0.06, right=0.94, top=0.94, bottom=bot)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1], hspace=0.38, left=0.06, right=0.94, top=0.9, bottom=bot)
         top = gs[0].subgridspec(1, 3, width_ratios=[0.85, 0.85, 1.2], wspace=0.4)
         bottom = gs[1].subgridspec(1, 2, wspace=0.38)
 

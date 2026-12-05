@@ -122,7 +122,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
                  fontsize=TICK - 1, color="0.35")
     axes[0].text(0.5 / len(CUTS) + 0.055, 1.0, "R", transform=axes[0].transAxes, ha="center", va="bottom",
                  fontsize=TICK - 1, color="0.35")
-    axes[0].set_title(f"Group-average occlusion maps, held-out test set (n = {sum(n.values())})", fontsize=TITLE, pad=12)
+    axes[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=12)  # n per row in the row labels
     fig.text(0.985, (axes[-1].get_position().y0 + axes[0].get_position().y1) / 2,
              "Drop in log-odds when hidden\n(each row scaled to its own maximum)", rotation=90, ha="center",
              va="center", fontsize=TICK - 1, color="0.3")
