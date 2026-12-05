@@ -50,6 +50,9 @@ def parse_args():
     p.add_argument("--ext_label", default=None, help="Name shown (default: OASIS -> OASIS-3).")
     p.add_argument("--with_shares", action="store_true",
                    help="Add panel B (evidence share per CenTauR region, test + left-out cohort): poster version.")
+    p.add_argument("--cuts", type=int, nargs="+", default=None,
+                   help=f"Axial slices (MNI z, mm), default {CUTS}. Other slices are saved as "
+                        "figure_occlusion_z<slices>.png, so the default figure is kept.")
     return p.parse_args()
 
 
@@ -149,7 +152,12 @@ def panel_shares(ax, table: pd.DataFrame, title: str):
 
 
 def main():
+    global CUTS
     args = parse_args()
+    name = "figure_occlusion.png"
+    if args.cuts and args.cuts != CUTS:
+        CUTS = args.cuts
+        name = f"figure_occlusion_z{'_'.join(str(z) for z in CUTS)}.png"
     run = Path(args.run_dir)
     ext_label = args.ext_label or {"OASIS": "OASIS-3"}.get(args.ext, args.ext)
     out = run / "figures" / "ohbm"
@@ -191,9 +199,9 @@ def main():
     plt.close(fig)
     img = Image.open(big)
     img = img.resize((WIDTH_PX, round(img.height * WIDTH_PX / img.width)), Image.LANCZOS)
-    img.save(out / "figure_occlusion.png", optimize=True)
+    img.save(out / name, optimize=True)
     big.unlink()
-    print(f"Saved {out / 'figure_occlusion.png'} ({img.width} x {img.height} px)")
+    print(f"Saved {out / name} ({img.width} x {img.height} px)")
 
 
 if __name__ == "__main__":
