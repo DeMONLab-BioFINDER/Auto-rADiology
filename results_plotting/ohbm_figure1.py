@@ -12,8 +12,9 @@ SUVR (threshold-free comparison), C agreement panel underneath.
      (cut-off = CenTauR CTRz 2 = meta-temporal SUVR 1.34), over grey bars of the share of scans per bin.
      Bins: < 1.2, 1.2-1.3, 1.3-1.4 (contains the cut-off), 1.4-1.6, >= 1.6, every one with >= 29 test scans
      (0.1-wide bins in the high-tau tail hold 15-25 scans, where one scan moves a point by 4-6 points). --region Universal (or another CenTauR
-     region) draws the same figure with that region's SUVR and CTRz-2 cut-off. The test of model vs cut-off is the pre-specified one, on the 1.3-1.5 range (exact
-     McNemar), saved in figure1_borderline_test.csv (for the text, not drawn).
+     region) draws the same figure with that region's SUVR and CTRz-2 cut-off. The test of model vs cut point (exact McNemar, Meta Temporal only) is
+     in the prespecified borderline band CenTauRz 1-3 (SUVR 1.264-1.419; sensitivity: cut point +/-4%), saved in
+     figure1_borderline_test.csv (for the text, not drawn).
 
 OHBM limits: at most 1000 px per side and 2 MB. Drawn large and shrunk to 1000 px wide with a Lanczos filter,
 so lines and text stay sharp.
@@ -40,7 +41,7 @@ from PIL import Image
 from sklearn.metrics import cohen_kappa_score, roc_auc_score, roc_curve
 from statsmodels.stats.contingency_tables import mcnemar
 
-from plot_utils import CENTAUR_FTP_CTRZ2_SUVR, CUSTOM_PALETTE, external_name, find_demo_csv, resolve_path, wilson_interval
+from plot_utils import CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS, CUSTOM_PALETTE, external_name, find_demo_csv, resolve_path, wilson_interval
 from regress_model_output_visual_read import find_ext_demo
 
 # set in main() from --region: the SUVR column, its CTRz-2 cut-off and the bins (from the test set's distribution)
@@ -51,7 +52,13 @@ BINS = [(-np.inf, 1.2, "< 1.2"), (1.2, 1.3, "1.2–1.3"), (1.3, 1.4, "1.3–1.4"
 # CenTauR ROI names as written in Karagianni et al. 2026 (J Nucl Med)
 REGION_NAMES = {"MetaTemporal": "Meta Temporal", "Universal": "Universal", "TemporoParietal": "Temporo-Parietal",
                 "MesialTemporal": "Mesial Temporal", "Frontal": "Frontal"}
-BORDERLINE = (1.3, 1.5)  # pre-specified meta-temporal range for the McNemar test (meta-temporal only)
+# Borderline band for the model-vs-cut-point McNemar test (Meta Temporal only), prespecified on 5 Dec 2026 before
+# it was run (Notion: "Prespecified borderline tau band"): CenTauRz 1 to 3 inclusive = within 1 SD of the cut point
+# (CenTauRz is SDs above amyloid-negative CU; Villemagne 2023), converted to SUVR with the published FTP equation.
+# Sensitivity band: cut point +/- 4% = +/- 2 flortaucipir test-retest SDs (SD of % change ~2%, Devous 2018 JNM).
+# Replaces the earlier 1.3-1.5 range (picked 20 Nov 2026 after some data had been seen; exploratory only).
+BORDERLINE_CTRZ = (1.0, 3.0)
+TEST_RETEST_BAND = 0.04
 # --plain_legend: a one-line legend under the figure instead of the checkmark table (which covers the bars)
 PLAIN_LEGEND = False
 PLAIN_LABELS = {"model vs read": "Model vs visual read", "cut-off vs read": "SUVR cut point vs visual read",
@@ -220,14 +227,29 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
     # number of scans under each bin label: the high-tau bins are small in the external set
     ax.set_xticks(x, [f"{lab}\nn = {int(k)}" if pd.notna(k) else lab for lab, k in zip(labels, n)])
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
-    b = d[(d["suvr"] >= BORDERLINE[0]) & (d["suvr"] < BORDERLINE[1])]
-    am, ar, p = (b["pred"] == b["y"]).mean(), (b["rule"] == b["y"]).mean(), mcnemar_p(b)
     style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut point {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
     if legend and not PLAIN_LEGEND:
         checkmark_table(ax)
-    if REGION != "MetaTemporal":
-        return {}
-    return {"range": f"{BORDERLINE[0]}-{BORDERLINE[1]}", "n": len(b), "model": am, "cutoff": ar, "mcnemar_p": p}
+
+
+def ctrz_to_suvr(z: float, region: str) -> float:
+    """SUVR for a CenTauRz value with the published flortaucipir equation (CTRz = slope * SUVR - intercept)."""
+    slope, intercept = CENTAUR_FTP_EQUATIONS[region]
+    return (z + intercept) / slope
+
+
+def borderline_tests(d: pd.DataFrame) -> list[dict]:
+    """Agreement with the read, model vs cut point, in the prespecified borderline band (primary) and the
+    test-retest band (sensitivity); exact McNemar on the same scans. Both ends inclusive."""
+    bands = [("primary: CenTauRz 1-3", ctrz_to_suvr(BORDERLINE_CTRZ[0], REGION), ctrz_to_suvr(BORDERLINE_CTRZ[1], REGION)),
+             ("sensitivity: cut point +/-4% (test-retest)", CUTOFF * (1 - TEST_RETEST_BAND), CUTOFF * (1 + TEST_RETEST_BAND))]
+    out = []
+    for band, lo, hi in bands:
+        b = d[(d["suvr"] >= lo) & (d["suvr"] <= hi)]
+        out.append({"band": band, "suvr_lo": round(lo, 4), "suvr_hi": round(hi, 4), "n": len(b),
+                    "n_read_pos": int(b["y"].sum()), "model": (b["pred"] == b["y"]).mean() if len(b) else np.nan,
+                    "cutoff": (b["rule"] == b["y"]).mean() if len(b) else np.nan, "mcnemar_p": mcnemar_p(b)})
+    return out
 
 
 def main():
@@ -272,7 +294,9 @@ def main():
         rows = agreement(data[which])
         set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)
         title = f"Agreement by {REGION_NAMES.get(REGION, REGION)} SUVR, {set_name}"
-        tests.append({"set": which, **panel_agreement(ax, rows, data[which], title, legend=(k == len(data) - 1))})
+        panel_agreement(ax, rows, data[which], title, legend=(k == len(data) - 1))
+        if REGION == "MetaTemporal":
+            tests += [{"set": which, **row} for row in borderline_tests(data[which])]
         numbers.append(rows.assign(set=which))
     if PLAIN_LEGEND:  # under the agreement panel(s), clear of the bars and lines
         fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=LEGEND, frameon=False,
