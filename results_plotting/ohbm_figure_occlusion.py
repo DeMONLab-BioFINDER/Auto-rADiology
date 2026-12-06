@@ -190,9 +190,10 @@ def main():
                   [Line2D([0], [0], color="0.1", lw=1.8)]
         fig.legend(handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"],
                    loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.53, 0.0))
+        # panel letters at the same x (figure coordinates), each level with the top of its panel
         for ax, letter in [(map_axes[0], "A"), (axl, "B")]:
-            ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-48 if ax is axl else -80, 6),
-                        textcoords="offset points", ha="right", va="bottom", fontsize=LABEL + 2, fontweight="bold")
+            fig.text(0.02, ax.get_position().y1 + 0.01, letter, ha="left", va="bottom", fontsize=LABEL + 2,
+                     fontweight="bold")
     else:  # abstract version: the maps only
         fig = plt.figure(figsize=(10, 4.1))
         gs = fig.add_gridspec(1, 1, left=0.155, right=0.885, top=0.88, bottom=0.1)
