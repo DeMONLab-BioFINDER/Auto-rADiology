@@ -178,18 +178,20 @@ def main():
         fig = plt.figure(figsize=(10, 7.4))
         gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1], hspace=0.32, left=0.155, right=0.885, top=0.95, bottom=0.12)
         map_axes = panel_maps(fig, gs[0], maps, mask_img, n)
-        bottom = gs[1].subgridspec(1, 2, wspace=0.12)
+        # panel B uses the full figure width (the maps above need margins for row labels and colour bars)
+        y_top = gs[1].get_position(fig).y1
+        bottom = fig.add_gridspec(1, 2, left=0.085, right=0.975, top=y_top, bottom=0.12, wspace=0.06)
         axl, axr = fig.add_subplot(bottom[0]), fig.add_subplot(bottom[1])
         panel_shares(axl, t_test, f"Held-out test set (n = {int(t_test['n'].sum())})")
-        panel_shares(axr, t_ext, f"{ext_label}, unseen (n = {int(t_ext['n'].sum())})")
+        panel_shares(axr, t_ext, f"{ext_label}, external (n = {int(t_ext['n'].sum())})")
         axl.set_ylabel("Share of cortical evidence (%)", fontsize=LABEL)
         axr.set_yticklabels([])
         handles = [plt.Rectangle((0, 0), 1, 1, color=GROUP_COLOURS[g]) for g, _ in GROUPS] + \
                   [Line2D([0], [0], color="0.1", lw=1.8)]
         fig.legend(handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"],
-                   loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.55, 0.0))
+                   loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.53, 0.0))
         for ax, letter in [(map_axes[0], "A"), (axl, "B")]:
-            ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-62 if ax is axl else -80, 6),
+            ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-48 if ax is axl else -80, 6),
                         textcoords="offset points", ha="right", va="bottom", fontsize=LABEL + 2, fontweight="bold")
     else:  # abstract version: the maps only
         fig = plt.figure(figsize=(10, 4.1))
