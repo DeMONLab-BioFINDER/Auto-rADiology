@@ -332,12 +332,12 @@ def panel_amyloid(ax, d: pd.DataFrame, title: str, legend: bool = False):
                 transform=ax.get_yaxis_transform(), ha="left", va="bottom", fontsize=TICK + 0.5, fontweight="bold",
                 color="0.25", zorder=4, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
     thr = CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
-    ax.axvline(thr, color="0.55", ls="--", lw=1.2, zorder=1, label=f"SUVR threshold ({thr:.2f})")
-    if legend:  # what the dashed line is, in the empty top right (as panel D's legend, in the external panel)
-        ax.legend(loc="upper right", fontsize=LEGEND - 1, frameon=True, framealpha=0.9, edgecolor="0.75",
-                  handlelength=1.8, borderpad=0.4)
+    ax.axvline(thr, color="0.55", ls="--", lw=1.2, zorder=1)
+    # the line labelled directly, at its top in every panel (no legend box to cover the row labels)
+    ax.text(thr, 1.0, f" SUVR threshold ({thr:.2f})", transform=ax.get_xaxis_transform(), ha="left", va="top",
+            fontsize=TICK - 0.5, color="0.4", zorder=4)
     ax.set_yticks([])
-    ax.set_ylim(-0.4, 1.68)
+    ax.set_ylim(-0.4, 1.95)  # room above the row labels for the line label
     style(ax, title, "Meta Temporal SUVR", "")
     ax.tick_params(labelsize=TICK + 0.5)
     ax.grid(axis="y", visible=False)
