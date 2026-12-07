@@ -102,7 +102,7 @@ OUTLINE_FILES = {"meta": ("Meta Temporal ROI", "Meta_CenTauR.nii.gz"), "tp": ("T
 # on the tau row only; the occlusion rows keep the published CenTauR outlines that panel B reports.
 FDA_POSITIVE_LABELS = (1, 2, 3)
 FDA_COLOUR = "#4FC3F7"
-OUTLINE_COLOUR = "#2E9E44"  # CenTauR outlines: green, so the legend cannot be confused with the black volume-share line
+OUTLINE_COLOUR = "0.2"  # CenTauR outlines: thin solid dark grey (the usual ROI-contour style); legend in panel A
 FDA_NAME = "Approximate FDA reading regions"
 
 
@@ -129,7 +129,7 @@ def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None
         disp.add_contours(fda_outline, levels=[0.5], colors=FDA_COLOUR, linewidths=1.3)
     else:
         for name, img in outlines.items():
-            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.2, linestyles=OUTLINE_STYLES[name])
+            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.0, linestyles=OUTLINE_STYLES[name])
     label = "Read + minus\nRead −" if diff else "Average\nRead + scan"
     ax.text(-0.01, 0.5, label + ("" if n_tau is None else f"\nn = {n_tau}"), transform=ax.transAxes,
             ha="right", va="center", fontsize=TICK, color="0.1", fontweight="bold")
@@ -195,7 +195,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict |
         if outline is not None:
             disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
         for name, img in outlines.items():
-            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.1, linestyles=OUTLINE_STYLES[name])
+            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.0, linestyles=OUTLINE_STYLES[name])
         ax.text(-0.01, 0.5, f"{label}\nn = {n[g]}", transform=ax.transAxes, ha="right", va="center",
                 fontsize=TICK, color="0.1", fontweight="bold")  # black: group colours would read as part of the yellow/blue scale
         # colour bar for this row, in the map's own units
@@ -291,9 +291,9 @@ def main():
                   tau_min=args.tau_min if args.tau_min is not None else (0.1 if tau_diff else 1.2), tau_diff=tau_diff)
     extra = 0.0 if tau_img is None else 1.0  # one more map row
     outline_handles = ([Line2D([0], [0], color=FDA_COLOUR, lw=1.8)] if fda_img is not None and tau_img is not None else []) + \
-        [Line2D([0], [0], color=OUTLINE_COLOUR, lw=1.6, ls=OUTLINE_STYLES[k]) for k in outline_imgs]
+        [Line2D([0], [0], color=OUTLINE_COLOUR, lw=1.0, ls=OUTLINE_STYLES[k]) for k in outline_imgs]
     outline_labels = ([FDA_NAME + " (top row)"] if fda_img is not None and tau_img is not None else []) + \
-        [k.replace(" ROI", " ROI (CenTauR), outline") for k in outline_imgs]
+        [k.replace(" ROI", " ROI (CenTauR)") for k in outline_imgs]
     t_test = pd.read_csv(test_dir / "centaur_shares_by_group.csv", index_col=0)
     t_ext = pd.read_csv(occlusion_dir(run, args.ext) / "centaur_shares_by_group.csv", index_col=0)
     n = t_test["n"].dropna().astype(int).to_dict()
@@ -301,9 +301,9 @@ def main():
     sns.set_theme(style="whitegrid", palette=CUSTOM_PALETTE)
     if args.with_shares:  # maps + evidence shares per CenTauR region (poster version)
         t_ext = pd.read_csv(occlusion_dir(run, args.ext) / "centaur_shares_by_group.csv", index_col=0)
-        fig = plt.figure(figsize=(10, 7.4 + 1.9 * extra + 0.4 * bool(outline_handles)))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1.0 + 0.5 * extra, 1], hspace=0.32, left=0.155, right=0.885,
-                              top=0.95, bottom=0.12 + 0.03 * bool(outline_handles))
+        fig = plt.figure(figsize=(10, 7.4 + 1.9 * extra + 0.3 * bool(outline_handles)))
+        gs = fig.add_gridspec(2, 1, height_ratios=[1.0 + 0.5 * extra, 1], hspace=0.32 + 0.06 * bool(outline_handles), left=0.155, right=0.885,
+                              top=0.95, bottom=0.12)
         map_axes = panel_maps(fig, gs[0], maps, mask_img, n, **map_kw)
         # panel B uses the full figure width (the maps above need margins for row labels and colour bars)
         y_top = gs[1].get_position(fig).y1
@@ -315,7 +315,11 @@ def main():
         axr.set_yticklabels([])
         handles = [plt.Rectangle((0, 0), 1, 1, color=GROUP_COLOURS[g]) for g, _ in GROUPS] + \
                   [Line2D([0], [0], color="0.1", lw=1.8)]
-        fig.legend(handles + outline_handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"] + outline_labels,
+        if outline_handles:  # the outline belongs to panel A: its legend under the maps, not with panel B's
+            maps_mid = (map_axes[-1].get_position().x0 + map_axes[-1].get_position().x1) / 2
+            fig.legend(outline_handles, outline_labels, loc="upper center", ncol=3, fontsize=LEGEND, frameon=False,
+                       bbox_to_anchor=(maps_mid, map_axes[-1].get_position().y0 - 0.022))
+        fig.legend(handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"],
                    loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.53, 0.0))
         # panel letters at the same x (figure coordinates), each level with the top of its panel
         for ax, letter in [(map_axes[0], "A"), (axl, "B")]:
