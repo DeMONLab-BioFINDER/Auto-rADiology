@@ -72,8 +72,8 @@ BORDERLINE_CTRZ = (1.0, 3.0)
 TEST_RETEST_BAND = 0.04
 # --plain_legend: a one-line legend under the figure instead of the checkmark table (which covers the bars)
 PLAIN_LEGEND = False
-PLAIN_LABELS = {"model vs read": "Model vs visual read", "cut-off vs read": "SUVR cut point vs visual read",
-                "model vs cut-off": "Model vs SUVR cut point"}
+PLAIN_LABELS = {"model vs read": "Model vs visual read", "cut-off vs read": "SUVR threshold vs visual read",
+                "model vs cut-off": "Model vs SUVR threshold"}
 SETS = {"test": "Held-out test", "avid": "External"}  # "avid" = the external set (--ext_dataset), whichever it is
 EXT = "AVID"
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # the plot_utils sizes, scaled down to fit three panels
@@ -83,7 +83,7 @@ WIDTH_PX = 1000
 def cutoff_name() -> str:
     """One name for the SUVR cut-off everywhere in the figure (ROC legend, panel C legend). Just the region's SUVR:
     the x-axis of panel C gives the cut-off value (1.34 = CTRz 2)."""
-    return f"{REGION_NAMES.get(REGION, REGION)} SUVR cut point"
+    return f"{REGION_NAMES.get(REGION, REGION)} SUVR threshold"
 
 
 def style(ax, title: str, xlabel: str, ylabel: str):
@@ -166,9 +166,9 @@ def panel_roc(ax, data: dict):
     # (model 0.5, SUVR CTRz 2), each one point on its own curve
     neg, pos = d["y"] == 0, d["y"] == 1
     region = REGION_NAMES.get(REGION, REGION)
-    for score, call, colour, name, point in [("prob", "pred", CUSTOM_PALETTE[0], "Model", "Model, cut point 0.5"),
+    for score, call, colour, name, point in [("prob", "pred", CUSTOM_PALETTE[0], "Model", "Model, threshold 0.5"),
                                              ("suvr", "rule", CUSTOM_PALETTE[1], f"{region} SUVR",
-                                              f"SUVR cut point {CUTOFF:.2f} (CenTauRz 2)")]:
+                                              f"SUVR threshold {CUTOFF:.2f} (CenTauRz 2)")]:
         fpr, tpr, _ = roc_curve(d["y"], d[score])
         ax.plot(fpr, tpr, color=colour, linewidth=2.2, label=f"{name} (AUC = {roc_auc_score(d['y'], d[score]):.2f})")
         ax.plot(d.loc[neg, call].mean(), d.loc[pos, call].mean(), ls="None", marker="o", ms=8, color=colour,
@@ -200,7 +200,7 @@ def checkmark_table(ax):
     Drawn inside the panel, bottom left: at low tau every line sits near 100%, so nothing is covered."""
     lines = [CUSTOM_PALETTE[5], CUSTOM_PALETTE[1], CUSTOM_PALETTE[3]]  # model vs cut-off, read vs cut-off, model vs read
     # "SUVR cut point" without the region: the x-axis names it, and the full name runs into the checkmarks
-    raters = [("Model", (True, False, True)), ("SUVR cut point", (True, True, False)), ("Visual read", (False, True, True))]
+    raters = [("Model", (True, False, True)), ("SUVR threshold", (True, True, False)), ("Visual read", (False, True, True))]
     x0, y0, w, h = 0.03, 0.05, 0.44, 0.44  # right edge stays left of the cut-off bin's points
     ax.add_patch(FancyBboxPatch((x0, y0), w, h, boxstyle="round,pad=0,rounding_size=0.015", transform=ax.transAxes,
                                 facecolor="white", edgecolor="0.75", lw=1, zorder=10, clip_on=False))
@@ -250,7 +250,7 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
     top.tick_params(labelsize=TICK, length=0, pad=2)
     top.set_xlabel("CenTauRz", fontsize=LABEL - 1, labelpad=4)
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
-    style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut point {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
+    style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (threshold {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
     ax.set_title(title, fontsize=TITLE, pad=34)  # above the CenTauRz axis
     ax._letter_raise = 26  # panel letter level with the raised title
     if legend and not PLAIN_LEGEND:
@@ -282,7 +282,7 @@ def panel_disagreements(ax, d: pd.DataFrame, title: str, legend: bool):
                     zorder=3, label=label if i == 0 else None)
     for i, roi in enumerate(rois):  # light grey, behind the dots
         ax.hlines(CENTAUR_FTP_CTRZ2_SUVR[roi], i - 0.4, i + 0.4, color="0.55", ls="--", lw=1.2, zorder=1,
-                  label="Cut point (CenTauRz 2)" if i == 0 else None)
+                  label="Threshold (CenTauRz 2)" if i == 0 else None)
     ax.set_xticks(range(len(rois)), [REGION_NAMES[r] for r in rois], rotation=35, ha="right", rotation_mode="anchor")
     ax.set_xlim(-0.55, len(rois) - 0.45)
     style(ax, title, "", "SUVR, median [IQR]")
