@@ -267,29 +267,25 @@ def panel_disagreements(ax, d: pd.DataFrame, title: str, legend: bool):
             v = pd.to_numeric(g[roi], errors="coerce").dropna()
             if v.empty:
                 continue
-            ax.vlines(i + off, v.quantile(0.25), v.quantile(0.75), color=CONFUSION_CATEGORY_PALETTE[cat], lw=2, zorder=2)
-            ax.plot(i + off, v.median(), "o", ms=6.5, color=CONFUSION_CATEGORY_PALETTE[cat], mec="white", mew=0.8,
+            ax.vlines(i + off, v.quantile(0.25), v.quantile(0.75), color=CONFUSION_CATEGORY_PALETTE[cat], lw=2.2, zorder=2)
+            ax.plot(i + off, v.median(), "o", ms=8, color=CONFUSION_CATEGORY_PALETTE[cat], mec="white", mew=0.9,
                     zorder=3, label=label if i == 0 else None)
-    for i, roi in enumerate(rois):
-        ax.hlines(CENTAUR_FTP_CTRZ2_SUVR[roi], i - 0.4, i + 0.4, color="black", ls="--", lw=1.1, zorder=1,
+    for i, roi in enumerate(rois):  # light grey, behind the dots
+        ax.hlines(CENTAUR_FTP_CTRZ2_SUVR[roi], i - 0.4, i + 0.4, color="0.55", ls="--", lw=1.2, zorder=1,
                   label="Cut point (CenTauRz 2)" if i == 0 else None)
     ax.set_xticks(range(len(rois)), [REGION_NAMES[r] for r in rois], rotation=35, ha="right", rotation_mode="anchor")
     ax.set_xlim(-0.55, len(rois) - 0.45)
     style(ax, title, "", "SUVR, median [IQR]")
+    ax.tick_params(labelsize=TICK + 0.5)
     ax.grid(axis="x", visible=False)
-    # group sizes and amyloid-positive counts (the claim in the text) as two lines at the top, above the data
-    lines = ["n = " + " / ".join(str(int(((d["y"] == r) & (d["pred"] == c)).sum())) for (r, c), _, _ in D_GROUPS)]
-    if "amyloid_status" in d.columns:
-        amy = pd.to_numeric(d["amyloid_status"], errors="coerce")
-        counts = []
-        for (read, call), _, _ in D_GROUPS[1:]:
-            m = (d["y"] == read) & (d["pred"] == call) & amy.notna()
-            counts.append(f"{int((amy[m] == 1).sum())}/{int(m.sum())}")
-        lines.append("Amyloid + (read +): " + " vs ".join(counts))
-    ax.text(0.03, 0.97, "\n".join(lines), transform=ax.transAxes, va="top", ha="left", fontsize=TICK - 1, zorder=5)
-    if legend:  # one legend for the pair, under both panels
-        ax.legend(loc="upper right", bbox_to_anchor=(1.0, -0.33), ncol=2, fontsize=LEGEND - 1, frameon=False,
-                  columnspacing=1.0, handletextpad=0.4)
+    # group sizes, one line per group in the group's colour (the legend says which colour is which group)
+    for k, ((read, call), cat, _) in enumerate(D_GROUPS):
+        n = int(((d["y"] == read) & (d["pred"] == call)).sum())
+        ax.text(0.03, 0.97 - 0.065 * k, f"n = {n}", transform=ax.transAxes, va="top", ha="left", fontsize=TICK,
+                color=CONFUSION_CATEGORY_PALETTE[cat], fontweight="bold", zorder=5)
+    if legend:  # one legend for the pair, inside the last panel's top right (headroom set in main())
+        ax.legend(loc="upper right", fontsize=LEGEND - 1, frameon=True, framealpha=0.9, edgecolor="0.75",
+                  handlelength=1.6, handletextpad=0.4, borderpad=0.4, labelspacing=0.3)
 
 
 def ctrz_to_suvr(z: float, region: str) -> float:
@@ -356,9 +352,9 @@ def main():
     d_cell = None
     if len(data) == 1 and d_data:  # A, B on top; C and D side by side underneath
         fig = plt.figure(figsize=(13, 8.6))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.07, right=0.98, top=0.9, bottom=0.16)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.07, right=0.98, top=0.9, bottom=0.12)
         top = gs[0].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.35)
-        lower = gs[1].subgridspec(1, 2, width_ratios=[1.1, 1.0], wspace=0.28)
+        lower = gs[1].subgridspec(1, 2, width_ratios=[1.0, 1.2], wspace=0.24)
         bottom, d_cell = [lower[0]], lower[1]
     elif len(data) == 1:
         fig = plt.figure(figsize=(10, 7.6))
@@ -405,7 +401,7 @@ def main():
                 ax_d.tick_params(labelleft=False)
                 ax_d.set_label("_noletter")  # one panel letter (D) for the test / external pair
         lo, hi = first.get_ylim()  # shared y-axis, set once both sets are drawn
-        first.set_ylim(lo, hi + 0.22 * (hi - lo))  # room for the n / amyloid lines above the data
+        first.set_ylim(lo, hi + 0.42 * (hi - lo))  # room above the data for the n lines and the legend
     axes = [a for a in fig.axes if a.get_label() not in ("<colorbar>", "_noletter")]
     for ax, letter in zip([a for a in axes if not a.get_ylabel().startswith("Percentage")], "ABCDE"):
         ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-14, 8), textcoords="offset points",
