@@ -31,6 +31,7 @@ import nibabel as nib
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from matplotlib import patheffects
 from matplotlib.lines import Line2D
 from nilearn import image, plotting
 from PIL import Image
@@ -102,7 +103,7 @@ OUTLINE_FILES = {"meta": ("Meta Temporal ROI", "Meta_CenTauR.nii.gz"), "tp": ("T
 # on the tau row only; the occlusion rows keep the published CenTauR outlines that panel B reports.
 FDA_POSITIVE_LABELS = (1, 2, 3)
 FDA_COLOUR = "#4FC3F7"
-OUTLINE_COLOUR = "0.2"  # CenTauR outlines: thin solid dark grey (the usual ROI-contour style); legend in panel A
+OUTLINE_COLOUR = "white"  # CenTauR outlines: solid white, visible on the tau colours and the grey template; legend in panel A
 FDA_NAME = "Approximate FDA reading regions"
 
 
@@ -130,7 +131,7 @@ def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None
     else:
         for name, img in outlines.items():
             disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.6, linestyles=OUTLINE_STYLES[name])
-    label = "Read + minus\nRead −" if diff else "Average\nRead + scan"
+    label = "Read + > Read −" if diff else "Average\nRead + scan"  # contrast notation, as in fMRI difference maps
     ax.text(-0.01, 0.5, label + ("" if n_tau is None else f"\nn = {n_tau}"), transform=ax.transAxes,
             ha="right", va="center", fontsize=TICK, color="0.1", fontweight="bold")
     pos = ax.get_position()
@@ -280,9 +281,9 @@ def main():
         if counts.exists():
             c = pd.read_csv(counts, index_col=0)
             if "all" in c.index and "Read +" in c.columns:
-                n_tau = int(c.loc["all", "Read +"])
+                n_tau = f"{int(c.loc['all', 'Read +']):,}"
                 if tau_diff and "Read −" in c.columns:
-                    n_tau = f"{n_tau} vs {int(c.loc['all', 'Read −'])}"
+                    n_tau = f"{n_tau} / {int(c.loc['all', 'Read −']):,}"
     if args.fda_regions:
         f = nib.load(args.fda_regions)
         lab = np.asarray(f.dataobj)
@@ -291,7 +292,8 @@ def main():
                   tau_min=args.tau_min if args.tau_min is not None else (0.1 if tau_diff else 1.2), tau_diff=tau_diff)
     extra = 0.0 if tau_img is None else 1.0  # one more map row
     outline_handles = ([Line2D([0], [0], color=FDA_COLOUR, lw=1.8)] if fda_img is not None and tau_img is not None else []) + \
-        [Line2D([0], [0], color=OUTLINE_COLOUR, lw=1.6, ls=OUTLINE_STYLES[k]) for k in outline_imgs]
+        [Line2D([0], [0], color=OUTLINE_COLOUR, lw=1.6, ls=OUTLINE_STYLES[k],
+                path_effects=[patheffects.withStroke(linewidth=3.2, foreground="0.35")]) for k in outline_imgs]
     outline_labels = ([FDA_NAME + " (top row)"] if fda_img is not None and tau_img is not None else []) + \
         [k.replace(" ROI", " ROI (CenTauR)") for k in outline_imgs]
     t_test = pd.read_csv(test_dir / "centaur_shares_by_group.csv", index_col=0)
