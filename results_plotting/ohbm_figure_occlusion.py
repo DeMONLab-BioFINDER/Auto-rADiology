@@ -22,6 +22,7 @@ Usage:
 Saves <run>/figures/ohbm/figure_occlusion.png (1000 px wide).
 """
 import argparse
+import warnings
 from pathlib import Path
 
 import matplotlib
@@ -161,8 +162,13 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict |
     bg = datasets.load_mni152_template(resolution=1)
     brain = np.asarray(datasets.load_mni152_brain_mask(resolution=1).dataobj) > 0
     # outlines on a 1 mm grid, lightly smoothed, so they are not drawn as 2 mm steps
-    smooth = lambda m: image.smooth_img(image.resample_to_img(m, bg, interpolation="continuous", force_resample=True,
-                                                             copy_header=True), fwhm=2)
+    def smooth(m):
+        # continuous interpolation of the binary mask on purpose: with the light smoothing and the contour at 0.5 it
+        # gives a smooth outline at the mask border instead of 2 mm steps; nilearn's warning about it is expected
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Resampling binary images")
+            return image.smooth_img(image.resample_to_img(m, bg, interpolation="continuous", force_resample=True,
+                                                          copy_header=True), fwhm=2)
     outlines = {k: smooth(v) for k, v in (outline_imgs or {}).items()}
     outline = None if mask_img is None or outlines else smooth(mask_img)
     n_rows = len(maps) + (tau_img is not None)
