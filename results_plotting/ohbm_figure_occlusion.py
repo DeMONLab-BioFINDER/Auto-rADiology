@@ -229,7 +229,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict |
                  fontsize=TICK - 1, color="0.35")
     occ = axes[1:] if tau_img is not None else axes  # the occlusion rows
     if tau_img is not None:
-        axes[0].set_title("Where read-positive scans have more tau" if tau_diff else "Average tau-PET, read-positive scans",
+        axes[0].set_title("Where read-positive scans have higher tau-PET signal" if tau_diff else "Average tau-PET, read-positive scans",
                           fontsize=TITLE, pad=12)
         occ[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=6)
     else:
