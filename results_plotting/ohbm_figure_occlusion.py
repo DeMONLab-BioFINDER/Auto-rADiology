@@ -315,7 +315,7 @@ def main():
         map_axes = panel_maps(fig, gs[0], maps, mask_img, n, **map_kw)
         # panel B uses the full figure width (the maps above need margins for row labels and colour bars)
         y_top = gs[1].get_position(fig).y1
-        bottom = fig.add_gridspec(1, 2, left=0.085, right=0.975, top=y_top, bottom=0.12, wspace=0.06)
+        bottom = fig.add_gridspec(1, 2, left=0.085, right=0.975, top=y_top, bottom=0.1, wspace=0.06)
         axl, axr = fig.add_subplot(bottom[0]), fig.add_subplot(bottom[1])
         panel_shares(axl, t_test, f"Held-out test set (n = {int(t_test['n'].sum())})")
         panel_shares(axr, t_ext, f"{ext_label}, external (n = {int(t_ext['n'].sum())})")
@@ -328,7 +328,7 @@ def main():
             fig.legend(outline_handles, outline_labels, loc="upper center", ncol=3, fontsize=LEGEND, frameon=False,
                        bbox_to_anchor=(maps_mid, map_axes[-1].get_position().y0 - 0.022))
         fig.legend(handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"],
-                   loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.53, 0.0))
+                   loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.53, 0.012))  # just under the bar labels
         # panel letters at the same x (figure coordinates), each level with the top of its panel
         for ax, letter in [(map_axes[0], "A"), (axl, "B")]:
             fig.text(0.02, ax.get_position().y1 + 0.01, letter, ha="left", va="bottom", fontsize=LABEL + 2,
