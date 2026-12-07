@@ -60,11 +60,13 @@ def parse_args():
     p.add_argument("--fda_regions", default=None,
                    help="fda_regions_MNI152NLin2009cAsym.nii.gz (plot_fda_regions.py): outline the approximate FDA "
                         "reading regions (posterolateral temporal, occipital, parietal/precuneus) on the tau row.")
-    p.add_argument("--tau_min", type=float, default=1.2,
-                   help="Lowest SUVR coloured in the tau row (default 1.2); lower values show the template.")
+    p.add_argument("--tau_min", type=float, default=None,
+                   help="Lowest value coloured in the tau row (default 1.2 SUVR for the mean, 0.1 for the difference); "
+                        "lower values show the template.")
     p.add_argument("--tau_mean", default=None,
-                   help="mean_read_positive.nii.gz (voxelwise_visual_read.py with --ref_mask, SUVR): adds the average "
-                        "read-positive tau-PET image as the top row.")
+                   help="mean_read_positive.nii.gz or difference_read_pos_minus_neg.nii.gz (voxelwise_visual_read.py "
+                        "with --ref_mask, SUVR): the top row. The difference (Read + minus Read -) is recognised by its "
+                        "name and labelled as such; it cancels off-target uptake both groups share.")
     p.add_argument("--ext", default="OASIS", help="Left-out cohort as in the folder names.")
     p.add_argument("--ext_label", default=None, help="Name shown (default: OASIS -> OASIS-3).")
     p.add_argument("--with_shares", action="store_true",
@@ -97,7 +99,8 @@ FDA_COLOUR = "#4FC3F7"
 FDA_NAME = "Approximate FDA reading regions"
 
 
-def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None, vmin: float = 1.2):
+def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None, vmin: float = 1.2,
+            diff: bool = False):
     """Top row: average SUVR of the read-positive scans, from --tau_min (default 1.2) up to
     its 99.5th percentile inside the brain, with its own SUVR colour bar."""
     shown = image.resample_to_img(tau_img, bg, interpolation="continuous", force_resample=True, copy_header=True)
@@ -113,20 +116,22 @@ def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None
     else:
         for name, img in outlines.items():
             disp.add_contours(img, levels=[0.5], colors="0.95", linewidths=1.0, linestyles=OUTLINE_STYLES[name])
-    ax.text(-0.01, 0.5, "Average\nRead + scan" + ("" if n_tau is None else f"\nn = {n_tau}"), transform=ax.transAxes,
+    label = "Read + minus\nRead −" if diff else "Average\nRead + scan"
+    ax.text(-0.01, 0.5, label + ("" if n_tau is None else f"\nn = {n_tau}"), transform=ax.transAxes,
             ha="right", va="center", fontsize=TICK, color="0.1", fontweight="bold")
     pos = ax.get_position()
     cax = fig.add_axes([0.9, pos.y0 + pos.height * 0.12, 0.01, pos.height * 0.76])
     sm = matplotlib.cm.ScalarMappable(cmap=TAU_CMAP, norm=matplotlib.colors.Normalize(vmin, vmax))
     cb = fig.colorbar(sm, cax=cax, ticks=[vmin, vmax])
-    cb.ax.set_yticklabels([f"{vmin:.1f}", f"{vmax:.1f}"], fontsize=TICK - 1.5)
+    cb.ax.set_yticklabels([f"{vmin:.2f}" if diff else f"{vmin:.1f}", f"{vmax:.2f}" if diff else f"{vmax:.1f}"],
+                          fontsize=TICK - 1.5)
     cb.outline.set_visible(False)
-    fig.text(0.985, pos.y0 + pos.height / 2, "SUVR", rotation=90, ha="center", va="center", fontsize=TICK - 1,
+    fig.text(0.985, pos.y0 + pos.height / 2, "SUVR difference" if diff else "SUVR", rotation=90, ha="center", va="center", fontsize=TICK - 1,
              color="0.3")
 
 
 def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict | None = None, tau_img=None,
-               n_tau=None, fda_img=None, tau_min: float = 1.2):
+               n_tau=None, fda_img=None, tau_min: float = 1.2, tau_diff: bool = False):
     """One row per group on the 1 mm MNI template (plus the average Read + tau-PET image on top with --tau_mean),
     outlines of the CenTauR regions, z under each slice column once, one L/R marker, and a numeric colour bar per
     row (each row scaled to its own maximum)."""
@@ -143,7 +148,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict |
     axes = []
     if tau_img is not None:
         ax = fig.add_subplot(sub[0])
-        tau_row(fig, ax, tau_img, bg, brain, outlines, n_tau, None if fda_img is None else smooth(fda_img), tau_min)
+        tau_row(fig, ax, tau_img, bg, brain, outlines, n_tau, None if fda_img is None else smooth(fda_img), tau_min, tau_diff)
         axes.append(ax)
     for k, (g, label) in enumerate(GROUPS, start=int(tau_img is not None)):
         # each row scaled to its own 99.5th percentile: compare patterns, not colour strength (strongly positive
@@ -196,7 +201,8 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict |
                  fontsize=TICK - 1, color="0.35")
     occ = axes[1:] if tau_img is not None else axes  # the occlusion rows
     if tau_img is not None:
-        axes[0].set_title("Average tau-PET, read-positive scans", fontsize=TITLE, pad=12)
+        axes[0].set_title("Where read-positive scans have more tau" if tau_diff else "Average tau-PET, read-positive scans",
+                          fontsize=TITLE, pad=12)
         occ[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=6)
     else:
         axes[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=12)  # n per row in the row labels
@@ -244,18 +250,23 @@ def main():
     if args.centaur_dir:
         for roi, f in [("Meta Temporal ROI", "Meta_CenTauR.nii.gz"), ("Temporo-Parietal ROI", "TP_CenTauR.nii.gz")]:
             outline_imgs[roi] = load_mask(Path(args.centaur_dir) / f, maps["TP"])
-    tau_img, n_tau, fda_img = None, None, None
+    tau_img, n_tau, fda_img, tau_diff = None, None, None, False
     if args.tau_mean:
         tau_img = image.load_img(args.tau_mean)
         counts = Path(args.tau_mean).with_name("group_counts.csv")
+        tau_diff = "difference" in Path(args.tau_mean).name  # difference_read_pos_minus_neg.nii.gz
         if counts.exists():
             c = pd.read_csv(counts, index_col=0)
-            n_tau = int(c.loc["all", "Read +"]) if "all" in c.index and "Read +" in c.columns else None
+            if "all" in c.index and "Read +" in c.columns:
+                n_tau = int(c.loc["all", "Read +"])
+                if tau_diff and "Read −" in c.columns:
+                    n_tau = f"{n_tau} vs {int(c.loc['all', 'Read −'])}"
     if args.fda_regions:
         f = nib.load(args.fda_regions)
         lab = np.asarray(f.dataobj)
         fda_img = nib.Nifti1Image(np.isin(lab, FDA_POSITIVE_LABELS).astype(np.float32), f.affine)
-    map_kw = dict(outline_imgs=outline_imgs, tau_img=tau_img, n_tau=n_tau, fda_img=fda_img, tau_min=args.tau_min)
+    map_kw = dict(outline_imgs=outline_imgs, tau_img=tau_img, n_tau=n_tau, fda_img=fda_img,
+                  tau_min=args.tau_min if args.tau_min is not None else (0.1 if tau_diff else 1.2), tau_diff=tau_diff)
     extra = 0.0 if tau_img is None else 1.0  # one more map row
     outline_handles = ([Line2D([0], [0], color=FDA_COLOUR, lw=1.8)] if fda_img is not None and tau_img is not None else []) + \
         [Line2D([0], [0], color="0.1", lw=1.2, ls=OUTLINE_STYLES[k]) for k in outline_imgs]
