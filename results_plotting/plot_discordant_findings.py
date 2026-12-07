@@ -44,6 +44,9 @@ Produces, next to the run's other figures (<run_dir>/figures/, or
    above its CTRz 2 equivalent (Wilson 95% CI): whether quantification backs each group's call.
 7. visual_read_discordant_stage_composition.png - diagnosis mix (CU / MCI / dementia / other)
    of each group as stacked bars, normalised within group.
+8. visual_read_discordant_regions.png - SUVR median [IQR] of the four groups in each CenTauR ROI
+   (Mesial Temporal, Meta Temporal, Temporo-Parietal, Frontal, Universal), each with its CTRz 2
+   line; the table (2.) has the same medians for all five ROIs.
 
 Usage:
     python results_plotting/plot_discordant_findings.py /path/to/run_dir --dataset Gothenburg
@@ -309,6 +312,17 @@ def make_continuous_figure(df: pd.DataFrame, out_dir: Path, filename: str):
 GRADIENT_PROPORTIONS = [("_amyloid", "Amyloid positive"), ("_apoe", "APOE ε4 carrier")]
 GRADIENT_CONTINUOUS = [("CL", "Centiloid"), ("MetaTemporal", "Meta-temporal SUVR")]
 
+# All five CenTauR ROIs (names as in Karagianni 2026 / the OHBM figures), early-Braak to global.
+# Used by the regions figure (8.) and the table's imaging block: do the discordant groups sit
+# between the concordant groups in every region, or only in the comparator region (Meta Temporal)?
+CENTAUR_ROIS = [
+    ("MesialTemporal", "Mesial Temporal"),
+    ("MetaTemporal", "Meta Temporal"),
+    ("TemporoParietal", "Temporo-Parietal"),
+    ("Frontal", "Frontal"),
+    ("Universal", "Universal"),
+]
+
 
 def _group_xticklabels(ax, df, fontsize_delta: int = 2):
     counts = df["category"].value_counts()
@@ -366,29 +380,51 @@ def make_gradient_figure(df: pd.DataFrame, indicators, out_dir: Path, filename: 
             ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
             _style_group_axes(ax, df, "Proportion of group", label)
         else:
-            values = pd.to_numeric(df[col], errors="coerce")
-            for x, cat in zip(xs, GROUP_ORDER):
-                v = values[df["category"] == cat].dropna()
-                if v.empty:
-                    continue
-                ax.vlines(x, v.quantile(0.25), v.quantile(0.75), color="#999999", linewidth=2.2, zorder=2)
-                ax.scatter(x, v.median(), s=130, color=CONFUSION_CATEGORY_PALETTE[cat],
-                           edgecolor="white", linewidth=0.8, zorder=3)
-                ax.annotate(f"{v.median():.2f}" if col != "CL" else f"{v.median():.1f}",
-                            (x, v.median()), textcoords="offset points", xytext=(13, -4),
-                            fontsize=TICK_SIZE - 3, color="#555555")
-            cutoff = CONTINUOUS_CUTOFFS.get(col)
-            if cutoff is not None:
-                ax.axhline(cutoff, color="black", linestyle="--", linewidth=1.3, zorder=1)
-                ax.text(-0.45, cutoff, f"CTRz 2 ({cutoff:.2f})", ha="left", va="bottom",
-                        fontsize=TICK_SIZE - 3, color="black")
-            _style_group_axes(ax, df, "Median [IQR]", label)
+            _draw_group_medians(ax, df, col, label)
 
     for ax in flat[len(panels):]:
         ax.set_visible(False)
     fig.suptitle("The four model / visual read groups compared "
                  f"(n={len(df)}; whiskers: 95% CI for %, IQR for medians)", fontsize=TITLE_SIZE - 3)
     finalize_figure(fig, rect=(0.0, 0.0, 1.0, 0.95))
+    save_figure(fig, out_dir / filename, dpi=300)
+    plt.close(fig)
+
+
+def _draw_group_medians(ax, df: pd.DataFrame, col: str, label: str):
+    """Median (dot) + IQR (whisker) of a continuous column for the four groups in GROUP_ORDER, with
+    the region's CTRz 2 line when it is a CenTauR SUVR."""
+    values = pd.to_numeric(df[col], errors="coerce")
+    for x, cat in enumerate(GROUP_ORDER):
+        v = values[df["category"] == cat].dropna()
+        if v.empty:
+            continue
+        ax.vlines(x, v.quantile(0.25), v.quantile(0.75), color="#999999", linewidth=2.2, zorder=2)
+        ax.scatter(x, v.median(), s=130, color=CONFUSION_CATEGORY_PALETTE[cat],
+                   edgecolor="white", linewidth=0.8, zorder=3)
+        ax.annotate(f"{v.median():.2f}" if col != "CL" else f"{v.median():.1f}",
+                    (x, v.median()), textcoords="offset points", xytext=(13, -4),
+                    fontsize=TICK_SIZE - 3, color="#555555")
+    cutoff = CONTINUOUS_CUTOFFS.get(col)
+    if cutoff is not None:
+        ax.axhline(cutoff, color="black", linestyle="--", linewidth=1.3, zorder=1)
+        ax.text(-0.45, cutoff, f"CTRz 2 ({cutoff:.2f})", ha="left", va="bottom",
+                fontsize=TICK_SIZE - 3, color="black")
+    _style_group_axes(ax, df, "Median [IQR]", label)
+
+
+def make_regions_figure(df: pd.DataFrame, out_dir: Path, filename: str):
+    """One panel per CenTauR ROI: SUVR median [IQR] of the four groups, each with its own CTRz 2 line.
+    Descriptive (no p-values), like the rest of this script."""
+    rois = [(c, l) for c, l in CENTAUR_ROIS if c in df.columns]
+    if not rois:
+        return
+    fig, axes = plt.subplots(1, len(rois), figsize=(4.6 * len(rois), 4.8), squeeze=False)
+    for ax, (col, label) in zip(axes.ravel(), rois):
+        _draw_group_medians(ax, df, col, f"{label} SUVR")
+    fig.suptitle(f"CenTauR ROI SUVR in the four model / visual read groups (n={len(df)}; "
+                 "dot: median, whisker: IQR, dashed: CTRz 2)", fontsize=TITLE_SIZE - 3)
+    finalize_figure(fig, rect=(0.0, 0.0, 1.0, 0.92))
     save_figure(fig, out_dir / filename, dpi=300)
     plt.close(fig)
 
@@ -677,8 +713,8 @@ def make_findings_table(df: pd.DataFrame, indicators, out_dir: Path, filename: s
         for val in df["site"].value_counts().index:
             add_row(f"    {val}", lambda g, v=val: _count_cell(g["site"] == v, g["site"].notna()))
 
-    imaging = [(c, l) for c, l in [("CL", "Centiloid"), ("MetaTemporal", "Meta-temporal SUVR"),
-                                   ("Universal", "Universal SUVR")] if c in df.columns]
+    imaging = [(c, l) for c, l in [("CL", "Centiloid")] + [(c, f"{l} SUVR") for c, l in CENTAUR_ROIS]
+               if c in df.columns]
     if imaging:
         rows.append(["Imaging, median [IQR]"] + [""] * len(groups))
         for col, label in imaging:
@@ -709,6 +745,7 @@ def main():
     make_continuous_figure(df, out_dir, "visual_read_discordant_continuous.png")
     # All four groups on one axis (see the GRADIENT_* block): the spectrum view of the same numbers.
     make_gradient_figure(df, indicators, out_dir, "visual_read_discordant_gradient.png")
+    make_regions_figure(df, out_dir, "visual_read_discordant_regions.png")
     make_threshold_figure(df, out_dir, "visual_read_discordant_suvr_threshold.png")
     make_stage_composition_figure(df, out_dir, "visual_read_discordant_stage_composition.png")
     make_findings_table(df, indicators, out_dir, "visual_read_discordant_findings_table.csv", args)
