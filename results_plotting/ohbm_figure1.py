@@ -60,6 +60,7 @@ REGION, CUTOFF = "MetaTemporal", CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
 # them. Set in main() for --region; each bin = (lo, hi, SUVR label, CenTauRz label).
 BIN_EDGES_CTRZ = (0.0, 1.0, 2.0, 3.0)
 BINS: list = []
+CTRZ_AXIS = "top"  # set in main() from --ctrz_axis
 # CenTauR ROI names as written in Karagianni et al. 2026 (J Nucl Med)
 REGION_NAMES = {"MetaTemporal": "Meta Temporal", "Universal": "Universal", "TemporoParietal": "Temporo-Parietal",
                 "MesialTemporal": "Mesial Temporal", "Frontal": "Frontal"}
@@ -105,6 +106,12 @@ def parse_args():
     p.add_argument("--sets", nargs="+", default=["test"], choices=list(SETS),
                    help="test (default; figure1.png), avid (the same figure for AVID: figure1_avid.png), "
                         "or test avid (both: figure1_with_avid.png).")
+    p.add_argument("--bins", default="ctrz", choices=["ctrz", "suvr"],
+                   help="Panel C bins: CenTauRz 0-3 edges (default) or the earlier fixed SUVR bins "
+                        "(< 1.2, 1.2-1.3, 1.3-1.4, 1.4-1.6, >= 1.6); saved with _suvrbins in the name.")
+    p.add_argument("--ctrz_axis", default="top", choices=["top", "bottom", "none"],
+                   help="Where panel C shows CenTauRz: second x-axis on top (default), in brackets under each SUVR "
+                        "range (bottom; saved with _ctrzbottom), or not at all.")
     p.add_argument("--region", default="MetaTemporal", choices=list(REGION_NAMES),
                    help="SUVR region for panel C (default meta-temporal; e.g. Universal -> figure1_universal.png).")
     p.add_argument("--out_dir", default=None)
@@ -244,15 +251,22 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
     ax.patch.set_visible(False)
     # SUVR ranges along the bottom; the same bins in CenTauRz along the top (Jake, 7 Dec: CenTauRz as a second
     # x-axis), so the borderline band (CenTauRz 1-3, the two middle bins) can be read off directly
-    ax.set_xticks(x, labels)
-    top = ax.secondary_xaxis("top")
-    top.set_xticks(x, [b[3] for b in BINS])
-    top.tick_params(labelsize=TICK, length=0, pad=2)
-    top.set_xlabel("CenTauRz", fontsize=LABEL - 1, labelpad=4)
+    xlabel = f"{REGION_NAMES.get(REGION, REGION)} SUVR (threshold {CUTOFF:.2f} = CenTauRz 2)"
+    if CTRZ_AXIS == "bottom":  # CenTauRz under each SUVR range, in brackets
+        ax.set_xticks(x, [f"{b[2]}\n({b[3]})" for b in BINS])
+        xlabel = f"{REGION_NAMES.get(REGION, REGION)} SUVR (CenTauRz); threshold {CUTOFF:.2f} = CenTauRz 2"
+    else:
+        ax.set_xticks(x, labels)
+    if CTRZ_AXIS == "top":
+        top = ax.secondary_xaxis("top")
+        top.set_xticks(x, [b[3] for b in BINS])
+        top.tick_params(labelsize=TICK, length=0, pad=2)
+        top.set_xlabel("CenTauRz", fontsize=LABEL - 1, labelpad=4)
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
-    style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (threshold {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
-    ax.set_title(title, fontsize=TITLE, pad=34)  # above the CenTauRz axis
-    ax._letter_raise = 26  # panel letter level with the raised title
+    style(ax, title, xlabel, "Agreement (%)")
+    if CTRZ_AXIS == "top":
+        ax.set_title(title, fontsize=TITLE, pad=34)  # above the CenTauRz axis
+        ax._letter_raise = 26  # panel letter level with the raised title
     if legend and not PLAIN_LEGEND:
         checkmark_table(ax)
 
@@ -331,8 +345,26 @@ def ctrz_to_suvr(z: float, region: str) -> float:
     return (z + intercept) / slope
 
 
-def make_bins(region: str) -> list:
-    """Bins with edges at CenTauRz 0, 1, 2, 3 for this region: (lo, hi, SUVR label, CenTauRz label)."""
+# --bins suvr: the fixed SUVR bins used until 5 Dec 2026 (< 1.2, 1.2-1.3, 1.3-1.4, 1.4-1.6, >= 1.6; every bin >= 29
+# test scans, the threshold bin 1.3-1.4 on its own), for comparison with the CenTauRz bins
+BIN_EDGES_SUVR = (1.2, 1.3, 1.4, 1.6)
+
+
+def suvr_to_ctrz(s: float, region: str) -> float:
+    slope, intercept = CENTAUR_FTP_EQUATIONS[region]
+    return slope * s - intercept
+
+
+def make_bins(region: str, scheme: str = "ctrz") -> list:
+    """Bins (lo, hi, SUVR label, CenTauRz label): edges at CenTauRz 0, 1, 2, 3 for this region (default), or the
+    old fixed SUVR edges (--bins suvr; CenTauRz labels to one decimal)."""
+    if scheme == "suvr":
+        e = list(BIN_EDGES_SUVR)
+        z = [f"{suvr_to_ctrz(v, region):.1f}" for v in e]
+        bins = [(-np.inf, e[0], f"< {e[0]:.1f}", f"< {z[0]}")]
+        bins += [(e[i], e[i + 1], f"{e[i]:.1f}–{e[i + 1]:.1f}", f"{z[i]}–{z[i + 1]}") for i in range(len(e) - 1)]
+        bins.append((e[-1], np.inf, f"≥ {e[-1]:.1f}", f"≥ {z[-1]}"))
+        return bins
     e = [ctrz_to_suvr(z, region) for z in BIN_EDGES_CTRZ]
     z = [f"{v:g}" for v in BIN_EDGES_CTRZ]
     bins = [(-np.inf, e[0], f"< {e[0]:.2f}", f"< {z[0]}")]
@@ -365,9 +397,12 @@ def main():
     EXT = external_name(args.ext_dataset)  # AVID, OASIS, ...
     REGION, CUTOFF = args.region, CENTAUR_FTP_CTRZ2_SUVR[args.region]
     global BINS
-    BINS = make_bins(REGION)
+    BINS = make_bins(REGION, args.bins)
+    global CTRZ_AXIS
+    CTRZ_AXIS = args.ctrz_axis
     data = {which: load(run, which, args) for which in SETS if which in args.sets}
     suffix = "" if REGION == "MetaTemporal" else f"_{REGION.lower()}"
+    suffix += ("_suvrbins" if args.bins == "suvr" else "") + ("_ctrzbottom" if args.ctrz_axis == "bottom" else "")
     ext = EXT.lower()
     name = {("test",): f"figure1{suffix}.png", ("avid",): f"figure1{suffix}_{ext}.png"}.get(
         tuple(data), f"figure1{suffix}_with_{ext}.png")
