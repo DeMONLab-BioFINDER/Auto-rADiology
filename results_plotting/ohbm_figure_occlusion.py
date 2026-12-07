@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """OHBM abstract Figure 2: where the model finds its evidence (group-level occlusion).
 
+  Top row (--tau_mean, Jake's comment, 7 Dec 2026): the average tau-PET image of all read-positive scans, in SUVR
+     (mean_read_positive.nii.gz from voxelwise_visual_read.py --ref_mask: each scan divided by its cerebellar grey
+     matter mean; group-level, no IDs), at the same slices as the occlusion maps, so a reader new to tau-PET sees
+     where the tau is. n from the group_counts.csv next to it.
+  Outlines (--centaur_dir): the CenTauR Meta Temporal (solid) and Temporo-Parietal (dashed) ROIs on every row, so
+     tau, the model's evidence and the reading-related regions can be compared by eye. (--meta_mask: Meta only.)
   A  Group-average occlusion maps (log-odds; yellow = supports a positive call, blue = supports a negative call; the per-scan
      occlusion colours, OCC_CMAP from occlusion_group_maps.py) for
      Model + / Read + and Model − / Read − scans of the held-out test set, axial slices, with the
@@ -48,6 +54,17 @@ def parse_args():
     p.add_argument("run_dir")
     p.add_argument("--meta_mask", default=None,
                    help="CenTauR meta temporal mask (Meta_CenTauR.nii.gz): outline it on the maps. Default: no outline.")
+    p.add_argument("--centaur_dir", default=None,
+                   help="Folder with Meta_CenTauR.nii.gz and TP_CenTauR.nii.gz: outline both on every row "
+                        "(Meta Temporal solid, Temporo-Parietal dashed).")
+    p.add_argument("--fda_regions", default=None,
+                   help="fda_regions_MNI152NLin2009cAsym.nii.gz (plot_fda_regions.py): outline the approximate FDA "
+                        "reading regions (posterolateral temporal, occipital, parietal/precuneus) on the tau row.")
+    p.add_argument("--tau_min", type=float, default=1.2,
+                   help="Lowest SUVR coloured in the tau row (default 1.2); lower values show the template.")
+    p.add_argument("--tau_mean", default=None,
+                   help="mean_read_positive.nii.gz (voxelwise_visual_read.py with --ref_mask, SUVR): adds the average "
+                        "read-positive tau-PET image as the top row.")
     p.add_argument("--ext", default="OASIS", help="Left-out cohort as in the folder names.")
     p.add_argument("--ext_label", default=None, help="Name shown (default: OASIS -> OASIS-3).")
     p.add_argument("--with_shares", action="store_true",
@@ -69,18 +86,66 @@ def load_mask(path: Path, target) -> nib.Nifti1Image:
     return image.resample_to_img(m, target, interpolation="nearest", force_resample=True, copy_header=True)
 
 
-def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
-    """One row per group on the 1 mm MNI template, a smoothed outline of the meta temporal region, z under each
-    slice column once, one L/R marker, and a numeric colour bar per row (each row scaled to its own maximum)."""
+TAU_CMAP = "inferno"
+OUTLINE_STYLES = {"Meta Temporal ROI": "solid", "Temporo-Parietal ROI": "dashed"}
+# --fda_regions: the regions where uptake makes an FDA (TAUVID) read positive: posterolateral temporal, occipital,
+# parietal/precuneus (labels 1-3 of plot_fda_regions.py's map; frontal, anterolateral and mesial temporal alone do
+# not). A self-made approximation (the label gives no masks), so it is named "approximate" in the figure and drawn
+# on the tau row only; the occlusion rows keep the published CenTauR outlines that panel B reports.
+FDA_POSITIVE_LABELS = (1, 2, 3)
+FDA_COLOUR = "#4FC3F7"
+FDA_NAME = "Approximate FDA reading regions"
+
+
+def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None, vmin: float = 1.2):
+    """Top row: average SUVR of the read-positive scans, from --tau_min (default 1.2) up to
+    its 99.5th percentile inside the brain, with its own SUVR colour bar."""
+    shown = image.resample_to_img(tau_img, bg, interpolation="continuous", force_resample=True, copy_header=True)
+    d = np.nan_to_num(shown.get_fdata()) * brain
+    shown = nib.Nifti1Image(d.astype(np.float32), shown.affine)
+    vmax = float(np.percentile(d[d > 0], 99.5))
+    disp = plotting.plot_stat_map(shown, bg_img=bg, display_mode="z", cut_coords=CUTS, axes=ax, cmap=TAU_CMAP,
+                                  vmin=vmin, vmax=vmax, symmetric_cbar=False, threshold=vmin, colorbar=False,
+                                  black_bg=False, draw_cross=False, annotate=False, dim=-0.3,
+                                  resampling_interpolation="continuous")
+    if fda_outline is not None:  # where readers look (approximate), instead of the CenTauR outlines
+        disp.add_contours(fda_outline, levels=[0.5], colors=FDA_COLOUR, linewidths=1.3)
+    else:
+        for name, img in outlines.items():
+            disp.add_contours(img, levels=[0.5], colors="0.95", linewidths=1.0, linestyles=OUTLINE_STYLES[name])
+    ax.text(-0.01, 0.5, "Average\nRead + scan" + ("" if n_tau is None else f"\nn = {n_tau}"), transform=ax.transAxes,
+            ha="right", va="center", fontsize=TICK, color="0.1", fontweight="bold")
+    pos = ax.get_position()
+    cax = fig.add_axes([0.9, pos.y0 + pos.height * 0.12, 0.01, pos.height * 0.76])
+    sm = matplotlib.cm.ScalarMappable(cmap=TAU_CMAP, norm=matplotlib.colors.Normalize(vmin, vmax))
+    cb = fig.colorbar(sm, cax=cax, ticks=[vmin, vmax])
+    cb.ax.set_yticklabels([f"{vmin:.1f}", f"{vmax:.1f}"], fontsize=TICK - 1.5)
+    cb.outline.set_visible(False)
+    fig.text(0.985, pos.y0 + pos.height / 2, "SUVR", rotation=90, ha="center", va="center", fontsize=TICK - 1,
+             color="0.3")
+
+
+def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict | None = None, tau_img=None,
+               n_tau=None, fda_img=None, tau_min: float = 1.2):
+    """One row per group on the 1 mm MNI template (plus the average Read + tau-PET image on top with --tau_mean),
+    outlines of the CenTauR regions, z under each slice column once, one L/R marker, and a numeric colour bar per
+    row (each row scaled to its own maximum)."""
     from nilearn import datasets
     bg = datasets.load_mni152_template(resolution=1)
     brain = np.asarray(datasets.load_mni152_brain_mask(resolution=1).dataobj) > 0
-    # outline on a 1 mm grid, lightly smoothed, so it is not drawn as 2 mm steps
-    outline = None if mask_img is None else image.smooth_img(
-        image.resample_to_img(mask_img, bg, interpolation="continuous", force_resample=True, copy_header=True), fwhm=2)
-    sub = gs_cell.subgridspec(len(maps), 1, hspace=0.12)
+    # outlines on a 1 mm grid, lightly smoothed, so they are not drawn as 2 mm steps
+    smooth = lambda m: image.smooth_img(image.resample_to_img(m, bg, interpolation="continuous", force_resample=True,
+                                                             copy_header=True), fwhm=2)
+    outlines = {k: smooth(v) for k, v in (outline_imgs or {}).items()}
+    outline = None if mask_img is None or outlines else smooth(mask_img)
+    n_rows = len(maps) + (tau_img is not None)
+    sub = gs_cell.subgridspec(n_rows, 1, hspace=0.12 if tau_img is None else 0.3)  # room for the second title
     axes = []
-    for k, (g, label) in enumerate(GROUPS):
+    if tau_img is not None:
+        ax = fig.add_subplot(sub[0])
+        tau_row(fig, ax, tau_img, bg, brain, outlines, n_tau, None if fda_img is None else smooth(fda_img), tau_min)
+        axes.append(ax)
+    for k, (g, label) in enumerate(GROUPS, start=int(tau_img is not None)):
         # each row scaled to its own 99.5th percentile: compare patterns, not colour strength (strongly positive
         # scans change little when one patch is hidden, so their raw values are small)
         d = maps[g].get_fdata()
@@ -103,6 +168,8 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
             disp = plotting.plot_stat_map(shown, **kw)
         if outline is not None:
             disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
+        for name, img in outlines.items():
+            disp.add_contours(img, levels=[0.5], colors="0.1", linewidths=0.9, linestyles=OUTLINE_STYLES[name])
         ax.text(-0.01, 0.5, f"{label}\nn = {n[g]}", transform=ax.transAxes, ha="right", va="center",
                 fontsize=TICK, color="0.1", fontweight="bold")  # black: group colours would read as part of the yellow/blue scale
         # colour bar for this row, in the map's own units
@@ -127,8 +194,13 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict):
                  fontsize=TICK - 1, color="0.35")
     axes[0].text(0.5 / len(CUTS) + 0.055, 1.0, "R", transform=axes[0].transAxes, ha="center", va="bottom",
                  fontsize=TICK - 1, color="0.35")
-    axes[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=12)  # n per row in the row labels
-    fig.text(0.985, (axes[-1].get_position().y0 + axes[0].get_position().y1) / 2,
+    occ = axes[1:] if tau_img is not None else axes  # the occlusion rows
+    if tau_img is not None:
+        axes[0].set_title("Average tau-PET, read-positive scans", fontsize=TITLE, pad=12)
+        occ[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=6)
+    else:
+        axes[0].set_title("Group-average occlusion maps, held-out test set", fontsize=TITLE, pad=12)  # n per row in the row labels
+    fig.text(0.985, (occ[-1].get_position().y0 + occ[0].get_position().y1) / 2,
              "Drop in log-odds when hidden", rotation=90, ha="center",  # per-row scaling is in the caption
              va="center", fontsize=TICK - 1, color="0.3")
     return axes
@@ -168,6 +240,27 @@ def main():
     test_dir = occlusion_dir(run, None)
     maps = {g: image.load_img(str(test_dir / f"group_mean_{g}.nii.gz")) for g, _ in GROUPS}
     mask_img = load_mask(Path(args.meta_mask), maps["TP"]) if args.meta_mask else None
+    outline_imgs = {}
+    if args.centaur_dir:
+        for roi, f in [("Meta Temporal ROI", "Meta_CenTauR.nii.gz"), ("Temporo-Parietal ROI", "TP_CenTauR.nii.gz")]:
+            outline_imgs[roi] = load_mask(Path(args.centaur_dir) / f, maps["TP"])
+    tau_img, n_tau, fda_img = None, None, None
+    if args.tau_mean:
+        tau_img = image.load_img(args.tau_mean)
+        counts = Path(args.tau_mean).with_name("group_counts.csv")
+        if counts.exists():
+            c = pd.read_csv(counts, index_col=0)
+            n_tau = int(c.loc["all", "Read +"]) if "all" in c.index and "Read +" in c.columns else None
+    if args.fda_regions:
+        f = nib.load(args.fda_regions)
+        lab = np.asarray(f.dataobj)
+        fda_img = nib.Nifti1Image(np.isin(lab, FDA_POSITIVE_LABELS).astype(np.float32), f.affine)
+    map_kw = dict(outline_imgs=outline_imgs, tau_img=tau_img, n_tau=n_tau, fda_img=fda_img, tau_min=args.tau_min)
+    extra = 0.0 if tau_img is None else 1.0  # one more map row
+    outline_handles = ([Line2D([0], [0], color=FDA_COLOUR, lw=1.8)] if fda_img is not None and tau_img is not None else []) + \
+        [Line2D([0], [0], color="0.1", lw=1.2, ls=OUTLINE_STYLES[k]) for k in outline_imgs]
+    outline_labels = ([FDA_NAME + " (top row)"] if fda_img is not None and tau_img is not None else []) + \
+        [k.replace(" ROI", " (CenTauR)") for k in outline_imgs]
     t_test = pd.read_csv(test_dir / "centaur_shares_by_group.csv", index_col=0)
     t_ext = pd.read_csv(occlusion_dir(run, args.ext) / "centaur_shares_by_group.csv", index_col=0)
     n = t_test["n"].dropna().astype(int).to_dict()
@@ -175,9 +268,10 @@ def main():
     sns.set_theme(style="whitegrid", palette=CUSTOM_PALETTE)
     if args.with_shares:  # maps + evidence shares per CenTauR region (poster version)
         t_ext = pd.read_csv(occlusion_dir(run, args.ext) / "centaur_shares_by_group.csv", index_col=0)
-        fig = plt.figure(figsize=(10, 7.4))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1], hspace=0.32, left=0.155, right=0.885, top=0.95, bottom=0.12)
-        map_axes = panel_maps(fig, gs[0], maps, mask_img, n)
+        fig = plt.figure(figsize=(10, 7.4 + 1.9 * extra + 0.4 * bool(outline_handles)))
+        gs = fig.add_gridspec(2, 1, height_ratios=[1.0 + 0.5 * extra, 1], hspace=0.32, left=0.155, right=0.885,
+                              top=0.95, bottom=0.12 + 0.03 * bool(outline_handles))
+        map_axes = panel_maps(fig, gs[0], maps, mask_img, n, **map_kw)
         # panel B uses the full figure width (the maps above need margins for row labels and colour bars)
         y_top = gs[1].get_position(fig).y1
         bottom = fig.add_gridspec(1, 2, left=0.085, right=0.975, top=y_top, bottom=0.12, wspace=0.06)
@@ -188,22 +282,25 @@ def main():
         axr.set_yticklabels([])
         handles = [plt.Rectangle((0, 0), 1, 1, color=GROUP_COLOURS[g]) for g, _ in GROUPS] + \
                   [Line2D([0], [0], color="0.1", lw=1.8)]
-        fig.legend(handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"],
+        fig.legend(handles + outline_handles, [lab for _, lab in GROUPS] + ["Share of cortex volume"] + outline_labels,
                    loc="lower center", ncol=3, fontsize=LEGEND, frameon=False, bbox_to_anchor=(0.53, 0.0))
         # panel letters at the same x (figure coordinates), each level with the top of its panel
         for ax, letter in [(map_axes[0], "A"), (axl, "B")]:
             fig.text(0.02, ax.get_position().y1 + 0.01, letter, ha="left", va="bottom", fontsize=LABEL + 2,
                      fontweight="bold")
     else:  # abstract version: the maps only
-        fig = plt.figure(figsize=(10, 4.1))
-        gs = fig.add_gridspec(1, 1, left=0.155, right=0.885, top=0.88, bottom=0.1)
-        panel_maps(fig, gs[0], maps, mask_img, n)
+        fig = plt.figure(figsize=(10, 4.1 + 1.9 * extra + 0.4 * bool(outline_handles)))
+        gs = fig.add_gridspec(1, 1, left=0.155, right=0.885, top=0.88, bottom=0.1 + 0.05 * bool(outline_handles))
+        panel_maps(fig, gs[0], maps, mask_img, n, **map_kw)
+        if outline_handles:
+            fig.legend(outline_handles, outline_labels, loc="lower center", ncol=3, fontsize=LEGEND, frameon=False)
 
     big = out / "_figure_occlusion_large.png"
     fig.savefig(big, dpi=300, facecolor="white")
     plt.close(fig)
     img = Image.open(big)
-    img = img.resize((WIDTH_PX, round(img.height * WIDTH_PX / img.width)), Image.LANCZOS)
+    scale = WIDTH_PX / max(img.width, img.height)  # OHBM: at most 1000 px on either side
+    img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
     img.save(out / name, optimize=True)
     big.unlink()
     print(f"Saved {out / name} ({img.width} x {img.height} px)")
