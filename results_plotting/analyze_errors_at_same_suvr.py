@@ -9,12 +9,14 @@ people, and more Model − / Visual read + scans in Aβ− and CU people. Two ex
 Comparing at the same Meta-temporal SUVR separates them: if a group difference disappears once SUVR
 is accounted for, it was closeness to the line; if it stays, it is something else.
 
-For each difference that was significant in the subgroup analysis, within the visual-read stratum it
-was found in (read-negative for specificity, read-positive for sensitivity), a logistic regression of
-"model disagrees with the read" (statsmodels), reported as an odds ratio with 95% CI and a
-likelihood-ratio p-value:
+For every prespecified subgroup variable (diagnosis as CU vs impaired, sex, APOE e4, amyloid, age, site),
+within each visual-read stratum (read-negative for specificity, read-positive for sensitivity), a logistic
+regression of "model disagrees with the read" (statsmodels), reported as an odds ratio with 95% CI and a
+likelihood-ratio p-value (site: one LR test over all sites, no odds ratio; skipped with a single site). Checks
+that cannot be fitted (e.g. 2-3 disagreements, or a group that never disagrees) are listed with a note:
     None                     - the original difference
-    Meta-temporal (main)     - the same, at the same Meta-temporal SUVR. FDR-corrected across the 5 checks
+    Meta-temporal (main)     - the same, at the same Meta-temporal SUVR. FDR-corrected across every main row
+                               that could be fitted
     Meta-temporal, curved    - SUVR + SUVR², in case risk does not rise in a straight line with SUVR
 Model + / Visual read − only (~30 scans; the ~11 Model − / Visual read + scans cannot afford more):
     Mesial temporal, Meta + mesial temporal
@@ -76,14 +78,25 @@ from plot_utils import (
     save_figure,
 )
 
-# (metric, display name, column of the group variable, label for 0 / 1)
-CHECKS = [
-    ("specificity", "Amyloid status", "amy", "Aβ−", "Aβ+"),
-    ("specificity", "APOE ε4", "apoe", "Non-carrier", "Carrier"),
-    ("specificity", "Age", "age10", "65 years", "80 years"),
-    ("sensitivity", "Amyloid status", "amy", "Aβ−", "Aβ+"),
-    ("sensitivity", "Diagnosis", "impaired", "CU", "Impaired"),
+# Every prespecified subgroup variable (analyze_subgroup_performance_visual_read.py: diagnosis, sex, APOE e4,
+# amyloid, age, site), retested at the same tau level for both kinds of disagreement - not only the ones that came
+# out significant there, so the text can say "we tested whether each association remained at equal SUVR" and list
+# every result. (Until 7 Dec 2026 this was a fixed list of the old model's significant subgroup results.)
+# (display name, column of the group variable, label for 0 / 1); site is categorical (likelihood-ratio test over
+# all its levels, no single odds ratio) and is skipped where there is one site only (OASIS-3, AVID).
+VARIABLES = [
+    ("Diagnosis", "impaired", "CU", "Impaired"),
+    ("Sex", "female", "Male", "Female"),
+    ("APOE ε4", "apoe", "Non-carrier", "Carrier"),
+    ("Amyloid status", "amy", "Aβ−", "Aβ+"),
+    ("Age", "age10", "65 years", "80 years"),
+    ("Site", "site", None, None),
 ]
+# (metric, display name, column, label 0, label 1)
+CHECKS = [(metric, *v) for metric in ("sensitivity", "specificity") for v in VARIABLES]
+# the extra sensitivity analyses (regions, complete-data subset, the other variables) stay as they were: only for
+# these variables among Visual read - scans
+EXTRA_VARIANTS_FOR = ("amy", "apoe", "age10")
 METRIC_READ = {"sensitivity": 1, "specificity": 0}
 AGE_SHOWN = (6.5, 8.0)  # age10 values drawn in the figure (65 and 80 years)
 COMPLETE = ["amy", "apoe", "age10", "cl"]
@@ -107,7 +120,7 @@ def parse_args():
 def variants(metric: str, var: str) -> list[tuple[str, list[str], list[str]]]:
     """(label, adjustment terms, columns that must be known) for one check."""
     out = [("None", [], []), (MAIN, ["meta"], []), ("Meta-temporal, curved", ["meta", "meta_sq"], [])]
-    if metric == "specificity":
+    if metric == "specificity" and var in EXTRA_VARIANTS_FOR:
         others = [o for o in ("amy", "apoe", "age10") if o != var]
         out += [("Mesial temporal", ["mesial"], []),
                 ("Meta + mesial temporal", ["meta", "mesial"], []),
@@ -132,6 +145,8 @@ def stratum(df: pd.DataFrame, metric: str) -> pd.DataFrame:
     sub["amy"] = sub["_g_amy"].map({"Aβ negative": 0.0, "Aβ positive": 1.0})
     sub["apoe"] = sub["_g_apoe"].map({"Non-carrier": 0.0, "Carrier": 1.0})
     sub["impaired"] = sub["_g_dx"].map({"CU": 0.0, "MCI": 1.0, "AD dementia": 1.0})  # "Other" stays missing
+    sub["female"] = sub["_g_sex"].map({"Male": 0.0, "Female": 1.0}) if "_g_sex" in sub else np.nan
+    sub["site"] = sub["_g_site"].astype(object).where(sub["_g_site"].notna(), np.nan) if "_g_site" in sub else np.nan
     sub["age10"] = pd.to_numeric(sub["age"], errors="coerce") / 10  # odds ratio per 10 years
     sub["cl"] = pd.to_numeric(sub["CL"], errors="coerce") if "CL" in sub else np.nan
     return sub
@@ -152,13 +167,23 @@ def run_check(df: pd.DataFrame, metric: str, name: str, var: str) -> tuple[list[
         if d["wrong"].sum() < 2 or d[var].nunique() < 2:
             rows.append({**row, "note": "too few disagreements / one group only"})
             continue
+        term = "C(site)" if var == "site" else var
         try:
-            full, reduced = fit(d, [var, *adjust]), fit(d, adjust)
+            full, reduced = fit(d, [term, *adjust]), fit(d, adjust)
         except Exception as err:  # e.g. perfect separation: a group where the model never disagrees
             rows.append({**row, "note": f"could not fit ({type(err).__name__})"})
             continue
+        if var == "site":  # categorical: one likelihood-ratio test over all sites, no single odds ratio
+            df_lr = len(full.params) - len(reduced.params)
+            no_dis = sorted(s for s, g in d.groupby("site") if g["wrong"].sum() == 0)
+            row.update({"p": stats.chi2.sf(2 * (full.llf - reduced.llf), df_lr), "lr_df": df_lr,
+                        "note": f"LR test over {d['site'].nunique()} sites" + (
+                            f"; approximate (no disagreements at {', '.join(map(str, no_dis))})" if no_dis else "")})
+            rows.append(row)
+            continue
         lo, hi = full.conf_int().loc[var]
-        if not np.isfinite(hi) or abs(full.params[var]) > np.log(1000):  # quasi-separation: estimate meaningless
+        # quasi-separation: estimate meaningless (huge coefficient, or a CI spanning more than 1e6-fold)
+        if not np.isfinite(hi) or abs(full.params[var]) > np.log(1000) or (hi - lo) > np.log(1e6):
             rows.append({**row, "note": "could not fit (one group (almost) never disagrees)"})
             continue
         row.update({"or": np.exp(full.params[var]), "or_lo": np.exp(lo), "or_hi": np.exp(hi),
@@ -266,7 +291,11 @@ def make_curves_figure(main_fits: list, out_path: Path):
 
 
 def make_forest_figure(table: pd.DataFrame, out_path: Path):
-    checks = list(dict.fromkeys(zip(table["metric"], table["variable"])))
+    # only checks with an odds ratio to draw (site has a p-value only: see the csv / printed output)
+    drawable = table[np.isfinite(pd.to_numeric(table.get("or", pd.Series(np.nan, index=table.index)), errors="coerce"))]
+    checks = list(dict.fromkeys(zip(drawable["metric"], drawable["variable"])))
+    if not checks:
+        return
     ncols = 2
     nrows = int(np.ceil(len(checks) / ncols))
     max_rows = table.groupby(["metric", "variable"]).size().max()
@@ -330,11 +359,17 @@ def main():
         check_rows, main_fit = run_check(df, *check[:3])
         rows += check_rows
         main_row = next((r for r in check_rows if r["adjusted_for"] == MAIN and "or" in r), None)
+        if check[2] == "site":  # no curves for a categorical variable
+            continue
         if main_fit is not None and main_row is not None:
             main_fits.append((check, main_fit, main_row))
     table = pd.DataFrame(rows)
-    is_main = table["adjusted_for"] == MAIN
+    if "p" not in table:
+        table["p"] = np.nan
+    # one FDR family: the main (equal Meta-temporal SUVR) row of every check that could be fitted
+    is_main = (table["adjusted_for"] == MAIN) & table["p"].notna()
     table.loc[is_main, "p_fdr_main"] = fdr_bh(table.loc[is_main, "p"])
+    n_main = int(is_main.sum())
 
     out_dir.mkdir(parents=True, exist_ok=True)
     table.round(4).to_csv(out_dir / "visual_read_errors_at_same_suvr.csv", index=False)
@@ -345,12 +380,17 @@ def main():
     regions.round(4).to_csv(out_dir / "visual_read_regions_model_pos_vs_neg.csv", index=False)
     make_regions_figure(df, out_dir / "visual_read_regions_model_pos_vs_neg.png")
 
-    print("\n[errors at the same SUVR] odds ratio of the model disagreeing with the visual read (main row FDR-corrected across the 5 checks)")
+    print(f"\n[errors at the same SUVR] odds ratio of the model disagreeing with the visual read "
+          f"(main row FDR-corrected across the {n_main} checks that could be fitted)")
     for (metric, var), sub in table.groupby(["metric", "variable"], sort=False):
         print(f"  {metric} {var}{' (per 10 years)' if var == 'Age' else ''}")
         for _, r in sub.iterrows():
             if not np.isfinite(r.get("or", np.nan)):
-                print(f"      {r['adjusted_for']:<42} {r.get('note', '')}")
+                if np.isfinite(r.get("p", np.nan)):  # site: p only
+                    fdr = f" (FDR {r['p_fdr_main']:.3g})" if r["adjusted_for"] == MAIN else ""
+                    print(f"      {r['adjusted_for']:<42} p = {r['p']:.3g}{fdr}, n={r['n']} ({r['n_disagree']} disagree); {r['note']}")
+                else:
+                    print(f"      {r['adjusted_for']:<42} {r.get('note', '')}")
                 continue
             extra = "".join(f"   {k.replace('_group0_group1', '').replace('_', ' ')} {r[k]}"
                             for k in ("median_meta_group0_group1", "median_mesial_group0_group1") if isinstance(r.get(k), str))
