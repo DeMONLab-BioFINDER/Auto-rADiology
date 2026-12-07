@@ -16,10 +16,13 @@ SUVR (threshold-free comparison), C agreement panel underneath.
      in the prespecified borderline band CenTauRz 1-3 (SUVR 1.264-1.419; sensitivity: cut point +/-4%), saved in
      figure1_borderline_test.csv (for the text, not drawn).
   D  Disagreements by region (--no_disagreements leaves it out): SUVR median [IQR] in each CenTauR ROI for
-     Model − / Read −, Model − / Read + and Model + / Read + scans, each ROI's CenTauRz-2 cut point dashed, and the
-     amyloid-positive counts of the two read-positive groups. Held-out test and external set side by side (both
+     Model − / Read −, Model − / Read + and Model + / Read + scans, each ROI's CenTauRz-2 cut point dashed, and each
+     group's n in its colour. Held-out test and external set side by side (both
      are loaded, whichever --sets draws); Model + / Read − is left out (2-3 scans). Descriptive: the tests are in
      analyze_subgroup_performance_visual_read.py.
+  E  Read + scans by amyloid status (with D): each read-positive scan a dot at its Meta Temporal SUVR, one row per
+     amyloid status, coloured by the model call; each row label says how many the model called negative.
+     Descriptive; the equal-SUVR test is analyze_errors_at_same_suvr.py.
 
 OHBM limits: at most 1000 px per side and 2 MB. Drawn large and shrunk to 1000 px wide with a Lanczos filter,
 so lines and text stay sharp.
@@ -239,10 +242,17 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
                 label=PLAIN_LABELS[pair])
     ax.set_zorder(ax2.get_zorder() + 1)
     ax.patch.set_visible(False)
-    # SUVR ranges only (the edges are CenTauRz 0-3; said in the caption); the grey bars show how many scans per bin
+    # SUVR ranges along the bottom; the same bins in CenTauRz along the top (Jake, 7 Dec: CenTauRz as a second
+    # x-axis), so the borderline band (CenTauRz 1-3, the two middle bins) can be read off directly
     ax.set_xticks(x, labels)
+    top = ax.secondary_xaxis("top")
+    top.set_xticks(x, [b[3] for b in BINS])
+    top.tick_params(labelsize=TICK, length=0, pad=2)
+    top.set_xlabel("CenTauRz", fontsize=LABEL - 1, labelpad=4)
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
     style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut point {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
+    ax.set_title(title, fontsize=TITLE, pad=34)  # above the CenTauRz axis
+    ax._letter_raise = 26  # panel letter level with the raised title
     if legend and not PLAIN_LEGEND:
         checkmark_table(ax)
 
@@ -288,6 +298,33 @@ def panel_disagreements(ax, d: pd.DataFrame, title: str, legend: bool):
                   handlelength=1.6, handletextpad=0.4, borderpad=0.4, labelspacing=0.3)
 
 
+def panel_amyloid(ax, d: pd.DataFrame, title: str):
+    """Panel E: every read-positive scan as a dot at its Meta Temporal SUVR, one row per amyloid status, coloured by
+    the model's call (orange negative, green positive: the panel D colours). The row labels give how many of that
+    row the model called negative, so the result ("amyloid-negative read + scans are mostly called negative, also
+    where amyloid-positive ones at the same SUVR are called positive") reads off without the test. Descriptive; the
+    equal-SUVR test is analyze_errors_at_same_suvr.py."""
+    amy = pd.to_numeric(d.get("amyloid_status"), errors="coerce")
+    pos = d[(d["y"] == 1) & amy.notna()].assign(amy=amy)
+    rng = np.random.default_rng(0)
+    for row, status, name in [(1, 0, "Amyloid −"), (0, 1, "Amyloid +")]:
+        g = pos[pos["amy"] == status]
+        for call, cat in [(1, "True Positive"), (0, "False Negative")]:  # orange on top
+            s = g[g["pred"] == call]
+            ax.scatter(s["MetaTemporal"], row + rng.uniform(-0.18, 0.18, len(s)), s=30, color=CONFUSION_CATEGORY_PALETTE[cat],
+                       edgecolor="white", linewidth=0.5, alpha=0.9, zorder=3 if call == 0 else 2)
+        # row label inside the panel, just above its dots: the group and how many the model called negative
+        ax.text(0.01, row + 0.3, f"{name}: {int((g['pred'] == 0).sum())} of {len(g)} called negative by the model",
+                transform=ax.get_yaxis_transform(), ha="left", va="bottom", fontsize=TICK + 0.5, fontweight="bold",
+                color="0.25", zorder=4, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
+    ax.axvline(CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"], color="0.55", ls="--", lw=1.2, zorder=1)
+    ax.set_yticks([])
+    ax.set_ylim(-0.4, 1.68)
+    style(ax, title, "Meta Temporal SUVR", "")
+    ax.tick_params(labelsize=TICK + 0.5)
+    ax.grid(axis="y", visible=False)
+
+
 def ctrz_to_suvr(z: float, region: str) -> float:
     """SUVR for a CenTauRz value with the published flortaucipir equation (CTRz = slope * SUVR - intercept)."""
     slope, intercept = CENTAUR_FTP_EQUATIONS[region]
@@ -300,7 +337,7 @@ def make_bins(region: str) -> list:
     z = [f"{v:g}" for v in BIN_EDGES_CTRZ]
     bins = [(-np.inf, e[0], f"< {e[0]:.2f}", f"< {z[0]}")]
     bins += [(e[i], e[i + 1], f"{e[i]:.2f}–{e[i + 1]:.2f}", f"{z[i]}–{z[i + 1]}") for i in range(len(e) - 1)]
-    bins.append((e[-1], np.inf, f"≥ {e[-1]:.2f}", f"> {z[-1]}"))
+    bins.append((e[-1], np.inf, f"≥ {e[-1]:.2f}", f"≥ {z[-1]}"))
     return bins
 
 
@@ -349,13 +386,17 @@ def main():
     sns.set_theme(style="whitegrid", palette=CUSTOM_PALETTE)  # the style of the other results_plotting figures
     # layout of the amyloid figure: confusion matrix and ROC on top, the agreement panel wide underneath
     bot = 0.15 if PLAIN_LEGEND else 0.1  # room for the "n = " line under the bin labels (and the legend)
-    d_cell = None
-    if len(data) == 1 and d_data:  # A, B on top; C and D side by side underneath
-        fig = plt.figure(figsize=(13, 8.6))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.07, right=0.98, top=0.9, bottom=0.12)
+    d_cell = e_cell = None
+    with_e = bool(d_data) and all("amyloid_status" in d.columns and "MetaTemporal" in d.columns for d in d_data.values())
+    if len(data) == 1 and d_data:  # A, B on top; C and D side by side underneath; E (amyloid) across the bottom
+        fig = plt.figure(figsize=(13, 12.4 if with_e else 8.6))
+        gs = fig.add_gridspec(3 if with_e else 2, 1, height_ratios=[1, 1.05, 0.62][:3 if with_e else 2],
+                              hspace=0.5 if with_e else 0.42, left=0.07, right=0.98, top=0.93 if with_e else 0.9,
+                              bottom=0.06 if with_e else 0.12)
         top = gs[0].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.35)
         lower = gs[1].subgridspec(1, 2, width_ratios=[1.0, 1.2], wspace=0.24)
         bottom, d_cell = [lower[0]], lower[1]
+        e_cell = gs[2] if with_e else None
     elif len(data) == 1:
         fig = plt.figure(figsize=(10, 7.6))
         gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.1, right=0.92, top=0.9, bottom=bot)  # top: room for the two-line panel A title
@@ -402,9 +443,20 @@ def main():
                 ax_d.set_label("_noletter")  # one panel letter (D) for the test / external pair
         lo, hi = first.get_ylim()  # shared y-axis, set once both sets are drawn
         first.set_ylim(lo, hi + 0.42 * (hi - lo))  # room above the data for the n lines and the legend
+    if e_cell is not None:
+        cells = e_cell.subgridspec(1, len(d_data), wspace=0.3)
+        first = None
+        for k, (which, d) in enumerate(d_data.items()):
+            ax_e = fig.add_subplot(cells[k], sharex=first)
+            set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)
+            panel_amyloid(ax_e, d, f"Read + scans by amyloid status, {set_name}")
+            if first is None:
+                first = ax_e
+            else:
+                ax_e.set_label("_noletter")
     axes = [a for a in fig.axes if a.get_label() not in ("<colorbar>", "_noletter")]
     for ax, letter in zip([a for a in axes if not a.get_ylabel().startswith("Percentage")], "ABCDE"):
-        ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-14, 8), textcoords="offset points",
+        ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-14, 8 + getattr(ax, "_letter_raise", 0)), textcoords="offset points",
                     ha="right", va="bottom", fontsize=LABEL + 2, fontweight="bold")
 
     big = out / "_figure1_large.png"
