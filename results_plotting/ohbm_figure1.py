@@ -312,7 +312,7 @@ def panel_disagreements(ax, d: pd.DataFrame, title: str, legend: bool):
                   handlelength=1.6, handletextpad=0.4, borderpad=0.4, labelspacing=0.3)
 
 
-def panel_amyloid(ax, d: pd.DataFrame, title: str):
+def panel_amyloid(ax, d: pd.DataFrame, title: str, legend: bool = False):
     """Panel E: every read-positive scan as a dot at its Meta Temporal SUVR, one row per amyloid status, coloured by
     the model's call (orange negative, green positive: the panel D colours). The row labels give how many of that
     row the model called negative, so the result ("amyloid-negative read + scans are mostly called negative, also
@@ -331,7 +331,11 @@ def panel_amyloid(ax, d: pd.DataFrame, title: str):
         ax.text(0.01, row + 0.3, f"{name}: {int((g['pred'] == 0).sum())} of {len(g)} called negative by the model",
                 transform=ax.get_yaxis_transform(), ha="left", va="bottom", fontsize=TICK + 0.5, fontweight="bold",
                 color="0.25", zorder=4, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
-    ax.axvline(CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"], color="0.55", ls="--", lw=1.2, zorder=1)
+    thr = CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
+    ax.axvline(thr, color="0.55", ls="--", lw=1.2, zorder=1, label=f"SUVR threshold ({thr:.2f})")
+    if legend:  # what the dashed line is, in the empty top right (as panel D's legend, in the external panel)
+        ax.legend(loc="upper right", fontsize=LEGEND - 1, frameon=True, framealpha=0.9, edgecolor="0.75",
+                  handlelength=1.8, borderpad=0.4)
     ax.set_yticks([])
     ax.set_ylim(-0.4, 1.68)
     style(ax, title, "Meta Temporal SUVR", "")
@@ -484,7 +488,7 @@ def main():
         for k, (which, d) in enumerate(d_data.items()):
             ax_e = fig.add_subplot(cells[k], sharex=first)
             set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)
-            panel_amyloid(ax_e, d, f"Read + scans by amyloid status, {set_name}")
+            panel_amyloid(ax_e, d, f"Read + scans by amyloid status, {set_name}", legend=(k == len(d_data) - 1))
             if first is None:
                 first = ax_e
             else:
