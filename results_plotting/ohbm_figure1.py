@@ -328,13 +328,16 @@ def panel_amyloid(ax, d: pd.DataFrame, title: str, legend: bool = False):
             ax.scatter(s["MetaTemporal"], row + rng.uniform(-0.18, 0.18, len(s)), s=30, color=CONFUSION_CATEGORY_PALETTE[cat],
                        edgecolor="white", linewidth=0.5, alpha=0.9, zorder=3 if call == 0 else 2)
         # row label inside the panel, just above its dots: the group and how many the model called negative
-        ax.text(0.01, row + 0.3, f"{name}: {int((g['pred'] == 0).sum())} of {len(g)} called negative by the model",
+        ax.text(0.01, row + 0.24, f"{name}: {int((g['pred'] == 0).sum())} of {len(g)} called negative by the model",
                 transform=ax.get_yaxis_transform(), ha="left", va="bottom", fontsize=TICK + 0.5, fontweight="bold",
                 color="0.25", zorder=4, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
     thr = CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
-    ax.axvline(thr, color="0.55", ls="--", lw=1.2, zorder=1)
+    ax.axvline(thr, color="0.55", ls="--", lw=1.2, zorder=1, label=f"SUVR threshold ({thr:.2f})")
+    if legend:  # inside the external panel, top right, above the "Amyloid -" label (as panel D's legend)
+        ax.legend(loc="upper right", fontsize=LEGEND - 1, frameon=True, framealpha=0.9, edgecolor="0.75",
+                  handlelength=1.8, borderpad=0.4)
     ax.set_yticks([])
-    ax.set_ylim(-0.4, 1.68)
+    ax.set_ylim(-0.36, 1.82)  # room above the "Amyloid -" label for the legend
     style(ax, title, "Meta Temporal SUVR", "")
     ax.tick_params(labelsize=TICK + 0.5)
     ax.grid(axis="y", visible=False)
@@ -428,7 +431,7 @@ def main():
         fig = plt.figure(figsize=(13, 12.4 if with_e else 8.6))
         gs = fig.add_gridspec(3 if with_e else 2, 1, height_ratios=[1, 1.05, 0.62][:3 if with_e else 2],
                               hspace=0.5 if with_e else 0.42, left=0.07, right=0.98, top=0.93 if with_e else 0.9,
-                              bottom=0.085 if with_e else 0.12)
+                              bottom=0.06 if with_e else 0.12)
         top = gs[0].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.35)
         lower = gs[1].subgridspec(1, 2, width_ratios=[1.0, 1.2], wspace=0.24)
         bottom, d_cell = [lower[0]], lower[1]
@@ -490,11 +493,6 @@ def main():
                 first = ax_e
             else:
                 ax_e.set_label("_noletter")
-        # one legend for the dashed line, centred under both E panels, outside the boxes
-        thr = CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
-        mid = (first.get_position().x0 + ax_e.get_position().x1) / 2
-        fig.legend([Line2D([0], [0], color="0.55", ls="--", lw=1.2)], [f"SUVR threshold ({thr:.2f})"],
-                   loc="lower center", bbox_to_anchor=(mid, 0.0), fontsize=LEGEND, frameon=False)
     axes = [a for a in fig.axes if a.get_label() not in ("<colorbar>", "_noletter")]
     for ax, letter in zip([a for a in axes if not a.get_ylabel().startswith("Percentage")], "ABCDE"):
         ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-14, 8 + getattr(ax, "_letter_raise", 0)), textcoords="offset points",
