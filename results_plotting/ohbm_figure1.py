@@ -15,6 +15,11 @@ SUVR (threshold-free comparison), C agreement panel underneath.
      region) draws the same figure with that region's SUVR and CTRz-2 cut-off. The test of model vs cut point (exact McNemar, Meta Temporal only) is
      in the prespecified borderline band CenTauRz 1-3 (SUVR 1.264-1.419; sensitivity: cut point +/-4%), saved in
      figure1_borderline_test.csv (for the text, not drawn).
+  D  Disagreements by region (--no_disagreements leaves it out): SUVR median [IQR] in each CenTauR ROI for
+     Model − / Read −, Model − / Read + and Model + / Read + scans, each ROI's CenTauRz-2 cut point dashed, and the
+     amyloid-positive counts of the two read-positive groups. Held-out test and external set side by side (both
+     are loaded, whichever --sets draws); Model + / Read − is left out (2-3 scans). Descriptive: the tests are in
+     analyze_subgroup_performance_visual_read.py.
 
 OHBM limits: at most 1000 px per side and 2 MB. Drawn large and shrunk to 1000 px wide with a Lanczos filter,
 so lines and text stay sharp.
@@ -41,7 +46,8 @@ from PIL import Image
 from sklearn.metrics import cohen_kappa_score, roc_auc_score, roc_curve
 from statsmodels.stats.contingency_tables import mcnemar
 
-from plot_utils import CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS, CUSTOM_PALETTE, external_name, find_demo_csv, resolve_path, wilson_interval
+from plot_utils import (CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS, CONFUSION_CATEGORY_PALETTE, CUSTOM_PALETTE,
+                        external_name, find_demo_csv, resolve_path, wilson_interval)
 from regress_model_output_visual_read import find_ext_demo
 
 # set in main() from --region: the SUVR column, its CTRz-2 cut-off and the bins (from the test set's distribution)
@@ -99,6 +105,9 @@ def parse_args():
     p.add_argument("--region", default="MetaTemporal", choices=list(REGION_NAMES),
                    help="SUVR region for panel C (default meta-temporal; e.g. Universal -> figure1_universal.png).")
     p.add_argument("--out_dir", default=None)
+    p.add_argument("--no_disagreements", action="store_true",
+                   help="Leave out panel D (regional SUVR and amyloid of the disagreements; drawn for the held-out "
+                        "test set and the external set side by side, whichever can be loaded).")
     p.add_argument("--plain_legend", action="store_true",
                    help="One-line legend under the figure instead of the checkmark table in panel C "
                         "(saved as <figure>_plain.png, so the default version is kept).")
@@ -116,7 +125,10 @@ def load(run: Path, which: str, args) -> pd.DataFrame:
     if demo_path is None or not f.exists():
         raise SystemExit(f"Missing predictions ({f}) or demographics for the {which} set")
     d = pd.read_csv(f)[["ID_ind", "y", "pred", "prob"]]
-    demo = pd.read_csv(demo_path)[["ID", REGION]].rename(columns={REGION: "suvr"})
+    demo = pd.read_csv(demo_path)
+    # all CenTauR ROIs and amyloid status come along for panel D; "suvr" = the --region column used everywhere else
+    keep = ["ID"] + [c for c in list(REGION_NAMES) + ["amyloid_status"] if c in demo.columns]
+    demo = demo[keep].assign(suvr=demo[REGION])
     d = d.merge(demo, left_on="ID_ind", right_on="ID", how="left")
     d["suvr"] = pd.to_numeric(d["suvr"], errors="coerce")
     d = d.dropna(subset=["suvr"])
@@ -184,7 +196,8 @@ def checkmark_table(ax):
     one row per rater, a checkmark where that line compares that rater, dashed dividers between the columns.
     Drawn inside the panel, bottom left: at low tau every line sits near 100%, so nothing is covered."""
     lines = [CUSTOM_PALETTE[5], CUSTOM_PALETTE[1], CUSTOM_PALETTE[3]]  # model vs cut-off, read vs cut-off, model vs read
-    raters = [("Model", (True, False, True)), (cutoff_name(), (True, True, False)), ("Visual read", (False, True, True))]
+    # "SUVR cut point" without the region: the x-axis names it, and the full name runs into the checkmarks
+    raters = [("Model", (True, False, True)), ("SUVR cut point", (True, True, False)), ("Visual read", (False, True, True))]
     x0, y0, w, h = 0.03, 0.05, 0.44, 0.44  # right edge stays left of the cut-off bin's points
     ax.add_patch(FancyBboxPatch((x0, y0), w, h, boxstyle="round,pad=0,rounding_size=0.015", transform=ax.transAxes,
                                 facecolor="white", edgecolor="0.75", lw=1, zorder=10, clip_on=False))
@@ -232,6 +245,51 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
     style(ax, title, f"{REGION_NAMES.get(REGION, REGION)} SUVR (cut point {CUTOFF:.2f} = CenTauRz 2)", "Agreement (%)")
     if legend and not PLAIN_LEGEND:
         checkmark_table(ax)
+
+
+# Panel D: the three groups with a positive read or a concordant call, in the colours of the other discordance
+# figures (plot_utils.CONFUSION_CATEGORY_PALETTE); (read, call) -> label. Model + / Read − is left out (2-3 scans).
+D_GROUPS = [((0, 0), "True Negative", "Model − / Read −"), ((1, 0), "False Negative", "Model − / Read +"),
+            ((1, 1), "True Positive", "Model + / Read +")]
+D_ROIS = ["MesialTemporal", "MetaTemporal", "TemporoParietal", "Frontal", "Universal"]  # early-Braak to global
+
+
+def panel_disagreements(ax, d: pd.DataFrame, title: str, legend: bool):
+    """Panel D: SUVR median (dot) and IQR (whisker) per CenTauR ROI for concordant negative, read-positive scans
+    the model called negative, and concordant positive scans; each ROI's CTRz-2 cut point as a short dashed line.
+    Amyloid-positive counts of the two read-positive groups in a box (the claim in the text; descriptive here)."""
+    rois = [r for r in D_ROIS if r in d.columns]
+    offsets = np.linspace(-0.24, 0.24, len(D_GROUPS))
+    for (read, call), cat, label in D_GROUPS:
+        g = d[(d["y"] == read) & (d["pred"] == call)]
+        off = offsets[[c for _, c, _ in D_GROUPS].index(cat)]
+        for i, roi in enumerate(rois):
+            v = pd.to_numeric(g[roi], errors="coerce").dropna()
+            if v.empty:
+                continue
+            ax.vlines(i + off, v.quantile(0.25), v.quantile(0.75), color=CONFUSION_CATEGORY_PALETTE[cat], lw=2, zorder=2)
+            ax.plot(i + off, v.median(), "o", ms=6.5, color=CONFUSION_CATEGORY_PALETTE[cat], mec="white", mew=0.8,
+                    zorder=3, label=label if i == 0 else None)
+    for i, roi in enumerate(rois):
+        ax.hlines(CENTAUR_FTP_CTRZ2_SUVR[roi], i - 0.4, i + 0.4, color="black", ls="--", lw=1.1, zorder=1,
+                  label="Cut point (CenTauRz 2)" if i == 0 else None)
+    ax.set_xticks(range(len(rois)), [REGION_NAMES[r] for r in rois], rotation=35, ha="right", rotation_mode="anchor")
+    ax.set_xlim(-0.55, len(rois) - 0.45)
+    style(ax, title, "", "SUVR, median [IQR]")
+    ax.grid(axis="x", visible=False)
+    # group sizes and amyloid-positive counts (the claim in the text) as two lines at the top, above the data
+    lines = ["n = " + " / ".join(str(int(((d["y"] == r) & (d["pred"] == c)).sum())) for (r, c), _, _ in D_GROUPS)]
+    if "amyloid_status" in d.columns:
+        amy = pd.to_numeric(d["amyloid_status"], errors="coerce")
+        counts = []
+        for (read, call), _, _ in D_GROUPS[1:]:
+            m = (d["y"] == read) & (d["pred"] == call) & amy.notna()
+            counts.append(f"{int((amy[m] == 1).sum())}/{int(m.sum())}")
+        lines.append("Amyloid + (read +): " + " vs ".join(counts))
+    ax.text(0.03, 0.97, "\n".join(lines), transform=ax.transAxes, va="top", ha="left", fontsize=TICK - 1, zorder=5)
+    if legend:  # one legend for the pair, under both panels
+        ax.legend(loc="upper right", bbox_to_anchor=(1.0, -0.33), ncol=2, fontsize=LEGEND - 1, frameon=False,
+                  columnspacing=1.0, handletextpad=0.4)
 
 
 def ctrz_to_suvr(z: float, region: str) -> float:
@@ -283,19 +341,37 @@ def main():
     if PLAIN_LEGEND:
         name = name.replace(".png", "_plain.png")
 
+    # panel D: test and external side by side, loading the set(s) the figure itself does not draw when possible
+    d_data = {}
+    if not args.no_disagreements:
+        for which in SETS:
+            try:
+                d_data[which] = data[which] if which in data else load(run, which, args)
+            except SystemExit as e:
+                print(f"Panel D: {which} set not drawn ({e})")
+
     sns.set_theme(style="whitegrid", palette=CUSTOM_PALETTE)  # the style of the other results_plotting figures
     # layout of the amyloid figure: confusion matrix and ROC on top, the agreement panel wide underneath
     bot = 0.15 if PLAIN_LEGEND else 0.1  # room for the "n = " line under the bin labels (and the legend)
-    if len(data) == 1:
+    d_cell = None
+    if len(data) == 1 and d_data:  # A, B on top; C and D side by side underneath
+        fig = plt.figure(figsize=(13, 8.6))
+        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.07, right=0.98, top=0.9, bottom=0.16)
+        top = gs[0].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.35)
+        lower = gs[1].subgridspec(1, 2, width_ratios=[1.1, 1.0], wspace=0.28)
+        bottom, d_cell = [lower[0]], lower[1]
+    elif len(data) == 1:
         fig = plt.figure(figsize=(10, 7.6))
         gs = fig.add_gridspec(2, 1, height_ratios=[1, 1.05], hspace=0.42, left=0.1, right=0.92, top=0.9, bottom=bot)  # top: room for the two-line panel A title
         top = gs[0].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.35)
         bottom = [gs[1]]
     else:
-        fig = plt.figure(figsize=(10, 8.4))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 1], hspace=0.38, left=0.06, right=0.94, top=0.9, bottom=bot)
+        rows = 3 if d_data else 2
+        fig = plt.figure(figsize=(10, 8.4 if rows == 2 else 12))
+        gs = fig.add_gridspec(rows, 1, hspace=0.42, left=0.06, right=0.94, top=0.93, bottom=bot * 0.7)
         top = gs[0].subgridspec(1, 3, width_ratios=[0.85, 0.85, 1.2], wspace=0.4)
         bottom = gs[1].subgridspec(1, 2, wspace=0.38)
+        d_cell = gs[2] if d_data else None
 
     for k, which in enumerate(data):
         set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)  # cohort named in every panel
@@ -315,7 +391,22 @@ def main():
     if PLAIN_LEGEND:  # under the agreement panel(s), clear of the bars and lines
         fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=LEGEND, frameon=False,
                    bbox_to_anchor=(0.5, 0.0))
-    axes = [a for a in fig.axes if a.get_label() != "<colorbar>"]
+    if d_cell is not None:
+        cells = d_cell.subgridspec(1, len(d_data), wspace=0.12)
+        first = None
+        for k, (which, d) in enumerate(d_data.items()):
+            ax_d = fig.add_subplot(cells[k], sharey=first)
+            set_name = "Held-out test" if which == "test" else {"OASIS": "OASIS-3"}.get(EXT, EXT)
+            panel_disagreements(ax_d, d, f"Regional SUVR, {set_name}", legend=(k == len(d_data) - 1))
+            if first is None:
+                first = ax_d
+            else:
+                ax_d.set_ylabel("")
+                ax_d.tick_params(labelleft=False)
+                ax_d.set_label("_noletter")  # one panel letter (D) for the test / external pair
+        lo, hi = first.get_ylim()  # shared y-axis, set once both sets are drawn
+        first.set_ylim(lo, hi + 0.22 * (hi - lo))  # room for the n / amyloid lines above the data
+    axes = [a for a in fig.axes if a.get_label() not in ("<colorbar>", "_noletter")]
     for ax, letter in zip([a for a in axes if not a.get_ylabel().startswith("Percentage")], "ABCDE"):
         ax.annotate(letter, xy=(0, 1), xycoords="axes fraction", xytext=(-14, 8), textcoords="offset points",
                     ha="right", va="bottom", fontsize=LABEL + 2, fontweight="bold")
@@ -324,7 +415,8 @@ def main():
     fig.savefig(big, dpi=300, facecolor="white")
     plt.close(fig)
     img = Image.open(big)
-    img = img.resize((WIDTH_PX, round(img.height * WIDTH_PX / img.width)), Image.LANCZOS)
+    scale = WIDTH_PX / max(img.width, img.height)  # OHBM: at most 1000 px on either side
+    img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
     img.save(out / name, optimize=True)
     big.replace(out / f"{Path(name).stem}_hires.png")  # full 300 dpi copy for slides (the small one is the OHBM size)
 
