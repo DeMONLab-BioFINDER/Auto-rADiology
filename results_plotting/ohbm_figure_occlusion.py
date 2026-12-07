@@ -114,10 +114,17 @@ def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None
     d = np.nan_to_num(shown.get_fdata()) * brain
     shown = nib.Nifti1Image(d.astype(np.float32), shown.affine)
     vmax = float(np.percentile(d[d > 0], 99.5))
-    disp = plotting.plot_stat_map(shown, bg_img=bg, display_mode="z", cut_coords=CUTS, axes=ax, cmap=TAU_CMAP,
-                                  vmin=vmin, vmax=vmax, symmetric_cbar=False, threshold=vmin, colorbar=False,
-                                  black_bg=False, draw_cross=False, annotate=False, dim=-0.3,
-                                  resampling_interpolation="continuous")
+    # fades in like the occlusion rows (opacity rises from 0 at vmin / 2 to solid at FADE of the way up the scale),
+    # instead of a hard edge at vmin: tau does not stop at a line, and the rows then look alike
+    kw = dict(bg_img=bg, display_mode="z", cut_coords=CUTS, axes=ax, cmap=TAU_CMAP, vmin=vmin, vmax=vmax,
+              symmetric_cbar=False, threshold=vmin / 2, colorbar=False, black_bg=False, draw_cross=False,
+              annotate=False, dim=-0.3, resampling_interpolation="continuous")
+    fade = nib.Nifti1Image(np.clip(d, 0, None).astype(np.float32), shown.affine)
+    try:
+        disp = plotting.plot_stat_map(shown, transparency=fade,
+                                      transparency_range=[vmin / 2, vmin + FADE * (vmax - vmin)], **kw)
+    except TypeError:  # nilearn < 0.11: no transparency, hard edge at the threshold
+        disp = plotting.plot_stat_map(shown, **{**kw, "threshold": vmin})
     if fda_outline is not None:  # where readers look (approximate), instead of the CenTauR outlines
         disp.add_contours(fda_outline, levels=[0.5], colors=FDA_COLOUR, linewidths=1.3)
     else:
@@ -133,6 +140,13 @@ def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None
     cb.ax.set_yticklabels([f"{vmin:.2f}" if diff else f"{vmin:.1f}", f"{vmax:.2f}" if diff else f"{vmax:.1f}"],
                           fontsize=TICK - 1.5)
     cb.outline.set_visible(False)
+    # the bar fades like the map (as the occlusion bars do), on the template's grey
+    vals = np.linspace(vmin, vmax, 256)[:, None]
+    rgba = matplotlib.colormaps[TAU_CMAP](matplotlib.colors.Normalize(vmin, vmax)(vals))
+    lo, hi = vmin / 2, vmin + FADE * (vmax - vmin)
+    rgba[..., 3] = np.clip((vals - lo) / (hi - lo), 0, 1)
+    cax.imshow(np.full((256, 1, 3), 0.75), aspect="auto", origin="lower", extent=[0, 1, vmin, vmax], zorder=2)
+    cax.imshow(rgba, aspect="auto", origin="lower", extent=[0, 1, vmin, vmax], zorder=3)
     fig.text(0.985, pos.y0 + pos.height / 2, "SUVR difference" if diff else "SUVR", rotation=90, ha="center", va="center", fontsize=TICK - 1,
              color="0.3")
 
