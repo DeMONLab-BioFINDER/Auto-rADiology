@@ -57,6 +57,9 @@ def parse_args():
     p.add_argument("--centaur_dir", default=None,
                    help="Folder with Meta_CenTauR.nii.gz and TP_CenTauR.nii.gz: outline both on every row "
                         "(Meta Temporal solid, Temporo-Parietal dashed).")
+    p.add_argument("--outlines", nargs="+", default=["meta", "tp"], choices=list(OUTLINE_FILES),
+                   help="CenTauR masks outlined on every row (with --centaur_dir): meta, tp, universal "
+                        "(default meta tp; e.g. --outlines universal for the whole AD-typical region).")
     p.add_argument("--fda_regions", default=None,
                    help="fda_regions_MNI152NLin2009cAsym.nii.gz (plot_fda_regions.py): outline the approximate FDA "
                         "reading regions (posterolateral temporal, occipital, parietal/precuneus) on the tau row.")
@@ -89,13 +92,17 @@ def load_mask(path: Path, target) -> nib.Nifti1Image:
 
 
 TAU_CMAP = "inferno"
-OUTLINE_STYLES = {"Meta Temporal ROI": "solid", "Temporo-Parietal ROI": "dashed"}
+OUTLINE_STYLES = {"Meta Temporal ROI": "solid", "Temporo-Parietal ROI": "dashed", "Universal ROI": "solid"}
+# --outlines: which CenTauR masks to draw (file in --centaur_dir)
+OUTLINE_FILES = {"meta": ("Meta Temporal ROI", "Meta_CenTauR.nii.gz"), "tp": ("Temporo-Parietal ROI", "TP_CenTauR.nii.gz"),
+                 "universal": ("Universal ROI", "CenTauR.nii.gz")}
 # --fda_regions: the regions where uptake makes an FDA (TAUVID) read positive: posterolateral temporal, occipital,
 # parietal/precuneus (labels 1-3 of plot_fda_regions.py's map; frontal, anterolateral and mesial temporal alone do
 # not). A self-made approximation (the label gives no masks), so it is named "approximate" in the figure and drawn
 # on the tau row only; the occlusion rows keep the published CenTauR outlines that panel B reports.
 FDA_POSITIVE_LABELS = (1, 2, 3)
 FDA_COLOUR = "#4FC3F7"
+OUTLINE_COLOUR = "#2E9E44"  # CenTauR outlines: green, so the legend cannot be confused with the black volume-share line
 FDA_NAME = "Approximate FDA reading regions"
 
 
@@ -115,7 +122,7 @@ def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None
         disp.add_contours(fda_outline, levels=[0.5], colors=FDA_COLOUR, linewidths=1.3)
     else:
         for name, img in outlines.items():
-            disp.add_contours(img, levels=[0.5], colors="0.95", linewidths=1.0, linestyles=OUTLINE_STYLES[name])
+            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.2, linestyles=OUTLINE_STYLES[name])
     label = "Read + minus\nRead −" if diff else "Average\nRead + scan"
     ax.text(-0.01, 0.5, label + ("" if n_tau is None else f"\nn = {n_tau}"), transform=ax.transAxes,
             ha="right", va="center", fontsize=TICK, color="0.1", fontweight="bold")
@@ -174,7 +181,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict |
         if outline is not None:
             disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
         for name, img in outlines.items():
-            disp.add_contours(img, levels=[0.5], colors="0.1", linewidths=0.9, linestyles=OUTLINE_STYLES[name])
+            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.1, linestyles=OUTLINE_STYLES[name])
         ax.text(-0.01, 0.5, f"{label}\nn = {n[g]}", transform=ax.transAxes, ha="right", va="center",
                 fontsize=TICK, color="0.1", fontweight="bold")  # black: group colours would read as part of the yellow/blue scale
         # colour bar for this row, in the map's own units
@@ -248,7 +255,8 @@ def main():
     mask_img = load_mask(Path(args.meta_mask), maps["TP"]) if args.meta_mask else None
     outline_imgs = {}
     if args.centaur_dir:
-        for roi, f in [("Meta Temporal ROI", "Meta_CenTauR.nii.gz"), ("Temporo-Parietal ROI", "TP_CenTauR.nii.gz")]:
+        for key in args.outlines:
+            roi, f = OUTLINE_FILES[key]
             outline_imgs[roi] = load_mask(Path(args.centaur_dir) / f, maps["TP"])
     tau_img, n_tau, fda_img, tau_diff = None, None, None, False
     if args.tau_mean:
@@ -269,9 +277,9 @@ def main():
                   tau_min=args.tau_min if args.tau_min is not None else (0.1 if tau_diff else 1.2), tau_diff=tau_diff)
     extra = 0.0 if tau_img is None else 1.0  # one more map row
     outline_handles = ([Line2D([0], [0], color=FDA_COLOUR, lw=1.8)] if fda_img is not None and tau_img is not None else []) + \
-        [Line2D([0], [0], color="0.1", lw=1.2, ls=OUTLINE_STYLES[k]) for k in outline_imgs]
+        [Line2D([0], [0], color=OUTLINE_COLOUR, lw=1.6, ls=OUTLINE_STYLES[k]) for k in outline_imgs]
     outline_labels = ([FDA_NAME + " (top row)"] if fda_img is not None and tau_img is not None else []) + \
-        [k.replace(" ROI", " (CenTauR)") for k in outline_imgs]
+        [k.replace(" ROI", " ROI (CenTauR), outline") for k in outline_imgs]
     t_test = pd.read_csv(test_dir / "centaur_shares_by_group.csv", index_col=0)
     t_ext = pd.read_csv(occlusion_dir(run, args.ext) / "centaur_shares_by_group.csv", index_col=0)
     n = t_test["n"].dropna().astype(int).to_dict()
