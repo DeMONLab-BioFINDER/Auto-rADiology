@@ -131,7 +131,7 @@ def tau_row(fig, ax, tau_img, bg, brain, outlines: dict, n_tau, fda_outline=None
         disp.add_contours(fda_outline, levels=[0.5], colors=FDA_COLOUR, linewidths=1.3)
     else:
         for name, img in outlines.items():
-            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.6, linestyles=OUTLINE_STYLES[name])
+            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.2, linestyles=OUTLINE_STYLES[name])
     label = "Read + > Read −" if diff else "Average\nRead + scan"  # contrast notation, as in fMRI difference maps
     ax.text(-0.01, 0.5, label + ("" if n_tau is None else f"\nn = {n_tau}"), transform=ax.transAxes,
             ha="right", va="center", fontsize=TICK, color="0.1", fontweight="bold")
@@ -202,7 +202,7 @@ def panel_maps(fig, gs_cell, maps: dict, mask_img, n: dict, outline_imgs: dict |
         if outline is not None:
             disp.add_contours(outline, levels=[0.5], colors="0.1", linewidths=0.9)
         for name, img in outlines.items():
-            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.6, linestyles=OUTLINE_STYLES[name])
+            disp.add_contours(img, levels=[0.5], colors=OUTLINE_COLOUR, linewidths=1.2, linestyles=OUTLINE_STYLES[name])
         ax.text(-0.01, 0.5, f"{label}\nn = {n[g]}", transform=ax.transAxes, ha="right", va="center",
                 fontsize=TICK, color="0.1", fontweight="bold")  # black: group colours would read as part of the yellow/blue scale
         # colour bar for this row, in the map's own units
@@ -298,8 +298,8 @@ def main():
                   tau_min=args.tau_min if args.tau_min is not None else (0.1 if tau_diff else 1.2), tau_diff=tau_diff)
     extra = 0.0 if tau_img is None else 1.0  # one more map row
     outline_handles = ([Line2D([0], [0], color=FDA_COLOUR, lw=1.8)] if fda_img is not None and tau_img is not None else []) + \
-        [Line2D([0], [0], color=OUTLINE_COLOUR, lw=1.6, ls=OUTLINE_STYLES[k],
-                path_effects=[patheffects.withStroke(linewidth=3.2, foreground="0.35")]) for k in outline_imgs]
+        [Line2D([0], [0], color=OUTLINE_COLOUR, lw=1.2, ls=OUTLINE_STYLES[k],
+                path_effects=[patheffects.withStroke(linewidth=2.6, foreground="0.35")]) for k in outline_imgs]
     outline_labels = ([FDA_NAME + " (top row)"] if fda_img is not None and tau_img is not None else []) + \
         [k.replace(" ROI", " ROI (CenTauR)") for k in outline_imgs]
     t_test = pd.read_csv(test_dir / "centaur_shares_by_group.csv", index_col=0)
