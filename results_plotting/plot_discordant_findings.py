@@ -47,6 +47,13 @@ Produces, next to the run's other figures (<run_dir>/figures/, or
 8. visual_read_discordant_regions.png - SUVR median [IQR] of the four groups in each CenTauR ROI
    (Mesial Temporal, Meta Temporal, Temporo-Parietal, Frontal, Universal), each with its CTRz 2
    line; the table (2.) has the same medians for all five ROIs.
+9. visual_read_discordant_effect_sizes.csv - effect sizes for the yes/no characteristics (amyloid
+   positive, APOE e4 carrier, MCI or AD dementia vs CU, female): each discordant group against each
+   concordant group (Model - / Read + vs Model + / Read + and vs Model - / Read -; Model + / Read - vs
+   Model - / Read - and vs Model + / Read +). Sample odds ratio with Woolf 95% CI (Haldane +0.5 on
+   every cell only when a cell is zero, flagged in `note`) and a two-sided Fisher exact p-value; no
+   multiplicity correction. Diagnosis uses the same coding as analyze_errors_at_same_suvr.py ("Other"
+   diagnoses left out), so the odds ratios against Model + / Read + equal its unadjusted ones.
 
 Usage:
     python results_plotting/plot_discordant_findings.py /path/to/run_dir --dataset Gothenburg
@@ -58,6 +65,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from scipy.stats import fisher_exact
+from statsmodels.stats.contingency_tables import Table2x2
 
 from list_discordant_cases import find_dataset_demo_csv, find_zeroshot_results_csv
 from plot_utils import set_figure_set, with_set
@@ -728,6 +737,62 @@ def make_findings_table(df: pd.DataFrame, indicators, out_dir: Path, filename: s
     pd.DataFrame(rows, columns=col_labels).to_csv(out_dir / filename, index=False)
 
 
+# (discordant group, concordant group it is compared with); the first of each pair shares the visual read
+EFFECT_COMPARISONS = [("False Negative", "True Positive"), ("False Negative", "True Negative"),
+                      ("False Positive", "True Negative"), ("False Positive", "True Positive")]
+
+
+def effect_size_indicators(df: pd.DataFrame, args) -> list[tuple[str, pd.Series]]:
+    """(display label, 1/0 per scan, NaN where unknown) for the effect-size table."""
+    out = []
+
+    def binary(col, positive):
+        raw = pd.to_numeric(df[col], errors="coerce")
+        return (raw == positive).astype(float).where(raw.notna())
+
+    if "amyloid_status" in df.columns:
+        out.append(("Amyloid positive", binary("amyloid_status", 1)))
+    if "apoe" in df.columns:
+        out.append(("APOE ε4 carrier", binary("apoe", 1)))
+    if "dx" in df.columns:  # MCI or AD dementia vs CU; "Other" left out (as analyze_errors_at_same_suvr.py)
+        dx = combine_dx_groups(df["dx"])
+        out.append(("MCI or dementia (vs CU)", dx.map({"CU": 0.0, "MCI": 1.0, "AlzCS dem": 1.0}).astype(float)))
+    if "gender" in df.columns:
+        out.append(("Female", binary("gender", args.female_code)))
+    return out
+
+
+def make_effect_size_table(df: pd.DataFrame, args, out_dir: Path, filename: str) -> pd.DataFrame:
+    """Odds ratio (Woolf 95% CI) and Fisher exact p of each yes/no characteristic, discordant vs concordant group."""
+    rows = []
+    for label, values in effect_size_indicators(df, args):
+        for disc, ref in EFFECT_COMPARISONS:
+            a_vals = values[df["category"] == disc].dropna()
+            b_vals = values[df["category"] == ref].dropna()
+            a, n1, b, n2 = int(a_vals.sum()), len(a_vals), int(b_vals.sum()), len(b_vals)
+            row = {"comparison": f"{confusion_display_label(disc)} vs {confusion_display_label(ref)}",
+                   "characteristic": label, "discordant_k": a, "discordant_n": n1,
+                   "reference_k": b, "reference_n": n2,
+                   "discordant_pct": round(100 * a / n1, 1) if n1 else np.nan,
+                   "reference_pct": round(100 * b / n2, 1) if n2 else np.nan,
+                   "odds_ratio": np.nan, "ci_lo": np.nan, "ci_hi": np.nan, "fisher_p": np.nan, "note": ""}
+            if n1 == 0 or n2 == 0:
+                rows.append({**row, "note": "empty group"})
+                continue
+            table = np.array([[a, n1 - a], [b, n2 - b]], dtype=float)
+            row["fisher_p"] = fisher_exact(table)[1]
+            if (table == 0).any():
+                table = table + 0.5
+                row["note"] = "zero cell: Haldane +0.5 for the odds ratio and CI"
+            t = Table2x2(table)
+            lo, hi = t.oddsratio_confint()
+            row.update(odds_ratio=t.oddsratio, ci_lo=lo, ci_hi=hi)
+            rows.append(row)
+    out = pd.DataFrame(rows)
+    out.to_csv(out_dir / filename, index=False, float_format="%.4g")
+    return out
+
+
 def main():
     args = parse_args()
     run_dir = Path(args.run_dir).resolve()
@@ -749,6 +814,7 @@ def main():
     make_threshold_figure(df, out_dir, "visual_read_discordant_suvr_threshold.png")
     make_stage_composition_figure(df, out_dir, "visual_read_discordant_stage_composition.png")
     make_findings_table(df, indicators, out_dir, "visual_read_discordant_findings_table.csv", args)
+    make_effect_size_table(df, args, out_dir, "visual_read_discordant_effect_sizes.csv")
     if "MetaTemporal" in df.columns:
         kappa = compute_kappa_table(df)
         kappa.to_csv(out_dir / "visual_read_kappa_table.csv", index=False)
