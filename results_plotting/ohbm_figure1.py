@@ -314,7 +314,7 @@ def panel_disagreements(ax, d: pd.DataFrame, title: str, legend: bool):
 
 def panel_amyloid(ax, d: pd.DataFrame, title: str, legend: bool = False):
     """Panel E: every read-positive scan as a dot at its Meta Temporal SUVR, one row per amyloid status, coloured by
-    the model's call (orange negative, green positive: the panel D colours). The row labels give how many of that
+    the model's call (orange negative, green positive: the panel D colours, named in the legend). The row labels give how many of that
     row the model called negative, so the result ("amyloid-negative read + scans are mostly called negative, also
     where amyloid-positive ones at the same SUVR are called positive") reads off without the test. Descriptive; the
     equal-SUVR test is analyze_errors_at_same_suvr.py."""
@@ -325,17 +325,23 @@ def panel_amyloid(ax, d: pd.DataFrame, title: str, legend: bool = False):
         g = pos[pos["amy"] == status]
         for call, cat in [(1, "True Positive"), (0, "False Negative")]:  # orange on top
             s = g[g["pred"] == call]
+            # labelled once (first row drawn) with panel D's group names, so the legend explains the colours
+            lab = {1: "Model + / Read +", 0: "Model − / Read +"}[call] if row == 1 else None
             ax.scatter(s["MetaTemporal"], row + rng.uniform(-0.18, 0.18, len(s)), s=30, color=CONFUSION_CATEGORY_PALETTE[cat],
-                       edgecolor="white", linewidth=0.5, alpha=0.9, zorder=3 if call == 0 else 2)
+                       edgecolor="white", linewidth=0.5, alpha=0.9, zorder=3 if call == 0 else 2, label=lab)
         # row label inside the panel, just above its dots: the group and how many the model called negative
         ax.text(0.01, row + 0.24, f"{name}: {int((g['pred'] == 0).sum())} of {len(g)} called negative by the model",
                 transform=ax.get_yaxis_transform(), ha="left", va="bottom", fontsize=TICK + 0.5, fontweight="bold",
                 color="0.25", zorder=4, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
     thr = CENTAUR_FTP_CTRZ2_SUVR["MetaTemporal"]
     ax.axvline(thr, color="0.55", ls="--", lw=1.2, zorder=1, label=f"SUVR threshold ({thr:.2f})")
-    if legend:  # inside the external panel, top right, above the "Amyloid -" label (as panel D's legend)
-        ax.legend(loc="upper right", fontsize=LEGEND - 1, frameon=True, framealpha=0.9, edgecolor="0.75",
-                  handlelength=1.8, borderpad=0.4)
+    if legend:  # inside the external panel, top right, above the "Amyloid -" label: dot colours + threshold, one row
+        h, l = ax.get_legend_handles_labels()
+        order = [l.index(x) for x in ["Model − / Read +", "Model + / Read +"] if x in l] + \
+                [i for i, x in enumerate(l) if x.startswith("SUVR")]
+        ax.legend([h[i] for i in order], [l[i] for i in order], loc="upper right", ncol=3, fontsize=LEGEND - 1,
+                  frameon=True, framealpha=0.9, edgecolor="0.75", handlelength=1.5, handletextpad=0.4,
+                  columnspacing=1.0, borderpad=0.4)
     ax.set_yticks([])
     ax.set_ylim(-0.36, 1.82)  # room above the "Amyloid -" label for the legend
     style(ax, title, "Meta Temporal SUVR", "")
