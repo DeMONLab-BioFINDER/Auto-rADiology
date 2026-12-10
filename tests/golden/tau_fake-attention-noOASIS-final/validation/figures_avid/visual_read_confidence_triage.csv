@@ -1,0 +1,4 @@
+level,n,share_of_scans,agree_k,agreement,agreement_lo,agreement_hi
+Confident,12,1.0,9,0.75,0.46768966087934005,0.9110599603710386
+Moderately confident,0,0.0,0,,,
+Uncertain,0,0.0,0,,,

@@ -1,0 +1,7 @@
+group,n,Meta median,% read +,% model Model +,model prob median
+none,16,1.18,6.2,0.0,0.01
+mesial only,0,,,,
+frontal only,0,,,,
+mesial + frontal,0,,,,
+"posterior, no mesial/frontal",1,1.35,100.0,0.0,0.01
+posterior + mesial/frontal,3,1.57,100.0,100.0,0.89

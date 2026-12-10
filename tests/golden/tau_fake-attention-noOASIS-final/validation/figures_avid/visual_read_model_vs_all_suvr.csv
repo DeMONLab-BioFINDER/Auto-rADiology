@@ -1,0 +1,4 @@
+group,n,n_read_positive,r2_model_by_suvr,auc_extra_part,site_kruskal_p
+All,12,4,0.9847,0.6562,
+CU,7,1,1.0,1.0,
+Impaired,3,1,1.0,0.25,

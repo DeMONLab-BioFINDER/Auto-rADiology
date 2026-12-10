@@ -1,0 +1,22 @@
+variable_1,variable_2,association,measure,n,data
+Diagnosis,Amyloid,0.327,Cramér's V,12,Whole dataset
+Diagnosis,APOE ε4,0.332,Cramér's V,12,Whole dataset
+Diagnosis,Sex,0.598,Cramér's V,12,Whole dataset
+Diagnosis,Site,,Cramér's V,12,Whole dataset
+Diagnosis,Visual read,0.655,Cramér's V,12,Whole dataset
+Diagnosis,Age,0.247,correlation ratio (eta),12,Whole dataset
+Amyloid,APOE ε4,0.598,Cramér's V,12,Whole dataset
+Amyloid,Sex,0.625,Cramér's V,12,Whole dataset
+Amyloid,Site,,Cramér's V,12,Whole dataset
+Amyloid,Visual read,0.5,Cramér's V,12,Whole dataset
+Amyloid,Age,0.21,correlation ratio (eta),12,Whole dataset
+APOE ε4,Sex,0.598,Cramér's V,12,Whole dataset
+APOE ε4,Site,,Cramér's V,12,Whole dataset
+APOE ε4,Visual read,0.12,Cramér's V,12,Whole dataset
+APOE ε4,Age,0.449,correlation ratio (eta),12,Whole dataset
+Sex,Site,,Cramér's V,12,Whole dataset
+Sex,Visual read,0.125,Cramér's V,12,Whole dataset
+Sex,Age,0.089,correlation ratio (eta),12,Whole dataset
+Site,Visual read,,Cramér's V,12,Whole dataset
+Site,Age,,correlation ratio (eta),12,Whole dataset
+Visual read,Age,0.1,correlation ratio (eta),12,Whole dataset

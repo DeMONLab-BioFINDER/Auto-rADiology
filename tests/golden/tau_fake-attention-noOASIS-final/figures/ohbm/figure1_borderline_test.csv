@@ -1,0 +1,3 @@
+set,band,suvr_lo,suvr_hi,n,n_read_pos,model,cutoff,mcnemar_p
+test,primary: CenTauRz 1-3,1.2641,1.4185,2,2,0.0,0.0,1.0
+test,sensitivity: cut point +/-4% (test-retest),1.2877,1.395,1,1,0.0,0.0,1.0

@@ -1,0 +1,6 @@
+ID_ind,case,probability,Universal SUVR,MetaTemporal SUVR,MesialTemporal SUVR,TemporoParietal SUVR,Frontal SUVR,Regions >= CTRz 2,CL,amyloid_status,apoe,age,gender,CDR_SB,dx,site
+90,Model + / Read −,0.984,1.94,2.04,1.94,1.98,1.42,"Universal, MetaTemporal, MesialTemporal, TemporoParietal, Frontal",103.4,1,0.0,67.7,2.0,0.0,CU,AVID
+87,Model − / Read +,0.013,1.24,1.3,1.27,1.26,1.12,none,46.0,1,0.0,74.2,1.0,0.0,CU,AVID
+85,Model − / Read +,0.011,1.26,1.33,1.29,1.29,1.13,none,66.2,1,1.0,70.5,2.0,1.3,MCI,AVID
+median,"Confidently right, Visual read − (n=7)",0.014,1.07,1.12,1.11,1.09,1.05,,14.0,3/7 positive,,68.7,,0.0,,
+median,"Confidently right, Visual read + (n=2)",0.95,1.44,1.51,1.46,1.47,1.21,,52.3,2/2 positive,,69.3,,2.3,,

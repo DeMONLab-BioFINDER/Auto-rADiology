@@ -1,0 +1,7 @@
+rule,threshold,direction,model disagrees,rule disagrees,both,only model,only rule
+CTRz 2,1.341,Model + / Read −,0,0,0,0,0
+CTRz 2,1.341,Model − / Read +,3,3,3,0,0
+"Youden, training",1.236,Model + / Read −,0,0,0,0,0
+"Youden, training",1.236,Model − / Read +,3,1,1,2,0
+matched to model,1.83,Model + / Read −,0,0,0,0,0
+matched to model,1.83,Model − / Read +,3,3,3,0,0

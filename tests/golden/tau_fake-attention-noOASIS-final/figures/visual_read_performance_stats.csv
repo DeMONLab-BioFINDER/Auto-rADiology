@@ -1,0 +1,2 @@
+auc,auprc,n,tp,tn,fp,fn,accuracy,sensitivity,specificity,ppv,npv,balanced_accuracy,f1,mcc
+0.9375,0.9166666666666666,12,1,8,0,3,0.75,0.25,1.0,1.0,0.7272727272727273,0.625,0.4,0.42640143271122083

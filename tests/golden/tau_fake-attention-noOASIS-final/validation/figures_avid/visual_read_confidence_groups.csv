@@ -1,0 +1,13 @@
+ID_ind,y,prob,pred,group,MetaTemporal_SUVR
+80,0,0.010726497,0,Confidently right,1.111
+81,1,0.97213227,1,Confidently right,1.604
+82,0,0.014436003,0,Confidently right,1.164
+83,0,0.012934737,0,Confidently right,1.157
+84,0,0.01240825,0,Confidently right,1.245
+85,1,0.011248707,0,Confidently wrong,1.326
+86,1,0.92818475,1,Confidently right,1.422
+87,1,0.013380664,0,Confidently wrong,1.302
+88,0,0.014829774,0,Confidently right,1.122
+89,0,0.014573222,0,Confidently right,1.121
+90,0,0.98400915,1,Confidently wrong,2.045
+91,0,0.013742249,0,Confidently right,1.024

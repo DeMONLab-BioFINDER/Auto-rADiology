@@ -1,0 +1,6 @@
+read,group,scans,Model - / Read +,% disagree,median prob,Model + / Read -
+Read +,unanimous,3,2,66.7,0.013,
+Read +,split 2-1,1,0,0.0,0.928,
+Read +,moderate,4,2,50.0,0.471,
+Read -,unanimous,5,,20.0,0.014,1
+Read -,split 2-1,3,,0.0,0.014,0

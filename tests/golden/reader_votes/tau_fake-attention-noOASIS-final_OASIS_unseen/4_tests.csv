@@ -1,0 +1,4 @@
+read,test,rho,p
+Read +,Spearman prob vs positive votes,0.0,1.0
+Read -,Spearman prob vs positive votes,-0.229,0.4114
+both,"uncertain band share, split 2-1 vs unanimous (Fisher)",,1.0

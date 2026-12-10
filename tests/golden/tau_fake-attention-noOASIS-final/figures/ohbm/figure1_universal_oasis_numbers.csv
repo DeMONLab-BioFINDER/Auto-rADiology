@@ -1,0 +1,16 @@
+bin,pair,n,n_read_pos,agree,lo,hi,set
+< 1.16,model vs read,11,0,1.0,0.7411599827511859,1.0,avid
+< 1.16,cut-off vs read,11,0,1.0,0.7411599827511859,1.0,avid
+< 1.16,model vs cut-off,11,0,1.0,0.7411599827511859,1.0,avid
+1.16–1.24,model vs read,5,1,0.8,0.3755282641185388,0.9637768390302125,avid
+1.16–1.24,cut-off vs read,5,1,0.8,0.3755282641185388,0.9637768390302125,avid
+1.16–1.24,model vs cut-off,5,1,1.0,0.5655085052479191,1.0,avid
+1.24–1.31,model vs read,1,1,0.0,0.0,0.7934567085261071,avid
+1.24–1.31,cut-off vs read,1,1,0.0,0.0,0.7934567085261071,avid
+1.24–1.31,model vs cut-off,1,1,1.0,0.20654329147389294,1.0,avid
+1.31–1.38,model vs read,0,0,,,,avid
+1.31–1.38,cut-off vs read,0,0,,,,avid
+1.31–1.38,model vs cut-off,0,0,,,,avid
+≥ 1.38,model vs read,3,3,1.0,0.43849391955098227,1.0,avid
+≥ 1.38,cut-off vs read,3,3,1.0,0.43849391955098227,1.0,avid
+≥ 1.38,model vs cut-off,3,3,1.0,0.43849391955098227,1.0,avid

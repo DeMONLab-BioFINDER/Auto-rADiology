@@ -1,0 +1,13 @@
+family,variable,metric,compares,n_levels,n_scans,test,statistic,p_value,note,median_age_model_right,median_age_model_wrong,median_cdrsb_model_right,median_cdrsb_model_wrong,p_value_fdr_bh,significant_fdr_0_05
+primary,Diagnosis,sensitivity,Model − / Visual read + (among read +),1.0,2,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,Diagnosis,specificity,Model + / Visual read − (among read −),1.0,8,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,Sex,sensitivity,Model − / Visual read + (among read +),1.0,3,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,Sex,specificity,Model + / Visual read − (among read −),1.0,9,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,APOE ε4,sensitivity,Model − / Visual read + (among read +),1.0,3,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,APOE ε4,specificity,Model + / Visual read − (among read −),1.0,8,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,Amyloid status,sensitivity,Model − / Visual read + (among read +),1.0,5,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,Amyloid status,specificity,Model + / Visual read − (among read −),1.0,7,,,,"not testable (fewer than 2 levels, or every call right / every call wrong)",,,,,,False
+primary,Age,sensitivity,Model − / Visual read + (among read +),,5,mann_whitney,0.0,0.2,,72.7,84.65,,,0.2,False
+primary,Age,specificity,Model + / Visual read − (among read −),,15,,,,not testable (fewer than 2 scans the model got right or wrong),71.0,,,,,False
+secondary,CDR-SB (within diagnosis),sensitivity,Model − / Visual read + (among read +),,3,,,,"not testable (every call right / every call wrong, or CDR-SB constant)",,,0.9,,,False
+secondary,CDR-SB (within diagnosis),specificity,Model + / Visual read − (among read −),,15,,,,"not testable (every call right / every call wrong, or CDR-SB constant)",,,0.5,,,False

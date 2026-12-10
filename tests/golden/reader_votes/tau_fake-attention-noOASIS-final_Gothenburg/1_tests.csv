@@ -1,0 +1,8 @@
+read,scans,test,Fisher p
+Read +,all,unanimous vs split 2-1,
+Read +,all,3 readers vs 1 reader,1.0
+Read +,ADNI only,3 readers vs 1 reader,
+Read +,all,moderate vs frequent,0.25
+Read -,all,unanimous vs split 2-1,1.0
+Read -,all,3 readers vs 1 reader,1.0
+Read -,ADNI only,3 readers vs 1 reader,

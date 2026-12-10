@@ -1,0 +1,13 @@
+,Training,Test,|SMD|
+n,48,12,
+"Age, median [IQR]",71.8 [67.2–77.2],68.8 [64.5–72.8],0.418
+"Female, n (% of known)",24 (50%),7 (58%),0.163
+"Diagnosis: CU, n (%)",24 (50%),8 (67%),0.334
+"Diagnosis: MCI, n (%)",17 (35%),1 (8%),0.68
+"Diagnosis: AD dementia, n (%)",0 (0%),0 (0%),0.0
+"Diagnosis: Other, n (%)",7 (15%),3 (25%),0.256
+"Aβ+, n (% of known)",34 (71%),10 (83%),0.294
+"APOE ε4 carrier, n (% of known)",27 (56%),7 (58%),0.041
+"Visual read +, n (%)",17 (35%),4 (33%),0.043
+"Centiloid, median [IQR]",62.0 [15.8–84.4],51.2 [22.5–74.5],0.126
+"CDR-SB, median [IQR]",0.2 [0.0–1.2],0.0 [0.0–1.2],0.027

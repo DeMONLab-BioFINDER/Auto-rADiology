@@ -1,0 +1,14 @@
+split,stratum,n_scans,n_subjects
+training,__ALL__,48,48
+training,A4|0,14,14
+training,A4|1,2,2
+training,ADNI|0,7,7
+training,ADNI|1,9,9
+training,NACC|0,10,10
+training,NACC|1,6,6
+testing,__ALL__,12,12
+testing,A4|0,4,4
+testing,ADNI|0,2,2
+testing,ADNI|1,2,2
+testing,NACC|0,2,2
+testing,NACC|1,2,2

@@ -1,0 +1,4 @@
+consensus,scan-reader pairs,% one reader agrees,% model agrees
+other two say +,10,90.0,40.0
+other two say -,18,83.3,83.3
+all,28,85.7,67.9

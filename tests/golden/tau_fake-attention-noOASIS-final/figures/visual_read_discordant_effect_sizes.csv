@@ -1,0 +1,17 @@
+comparison,characteristic,discordant_k,discordant_n,reference_k,reference_n,discordant_pct,reference_pct,odds_ratio,ci_lo,ci_hi,fisher_p,note
+Model − / Read + vs Model + / Read +,Amyloid positive,3,3,1,1,100,100,2.333,0.02977,182.9,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model − / Read + vs Model − / Read −,Amyloid positive,3,3,6,8,100,75,2.692,0.09903,73.2,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model + / Read − vs Model − / Read −,Amyloid positive,0,0,6,8,,75,,,,,empty group
+Model + / Read − vs Model + / Read +,Amyloid positive,0,0,1,1,,100,,,,,empty group
+Model − / Read + vs Model + / Read +,APOE ε4 carrier,2,3,0,1,66.7,0,5,0.1133,220.6,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model − / Read + vs Model − / Read −,APOE ε4 carrier,2,3,5,8,66.7,62.5,1.2,0.07335,19.63,1,
+Model + / Read − vs Model − / Read −,APOE ε4 carrier,0,0,5,8,,62.5,,,,,empty group
+Model + / Read − vs Model + / Read +,APOE ε4 carrier,0,0,0,1,,0,,,,,empty group
+Model − / Read + vs Model + / Read +,MCI or dementia (vs CU),0,1,0,0,0,,,,,,empty group
+Model − / Read + vs Model − / Read −,MCI or dementia (vs CU),0,1,1,8,0,12.5,1.667,0.04335,64.08,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model + / Read − vs Model − / Read −,MCI or dementia (vs CU),0,0,1,8,,12.5,,,,,empty group
+Model + / Read − vs Model + / Read +,MCI or dementia (vs CU),0,0,0,0,,,,,,,empty group
+Model − / Read + vs Model + / Read +,Female,2,3,1,1,66.7,100,0.5556,0.01259,24.51,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model − / Read + vs Model − / Read −,Female,2,3,4,8,66.7,50,2,0.1251,31.98,1,
+Model + / Read − vs Model − / Read −,Female,0,0,4,8,,50,,,,,empty group
+Model + / Read − vs Model + / Read +,Female,0,0,1,1,,100,,,,,empty group

@@ -1,0 +1,19 @@
+item,value
+confident_cutoffs,<= 0.2 or >= 0.8
+uncertain_band,0.2-0.8
+fallback_used,'Confidently wrong' had fewer than 5 scans at 0.1 / 0.9 - confident cut-offs widened to 0.2 / 0.8 (pre-specified fallback).; 'Uncertain' had fewer than 5 scans at 0.3-0.7 - band widened to 0.2-0.8 (pre-specified fallback).
+n_confidently_right,"9 (visual read +: 1, visual read −: 8)"
+n_moderately_confident,"0 (visual read +: 0, visual read −: 0)"
+n_uncertain,"0 (visual read +: 0, visual read −: 0)"
+n_confidently_wrong,"3 (visual read +: 3, visual read −: 0)"
+brier_score,0.245
+expected_calibration_error,0.251
+"confidence_vs_suvr_distance_rho, CTRz 2 (all scans)","0.20 (p=0.53, n=12)"
+"confidence_vs_suvr_distance_rho, CTRz 2 (visual read −)","-0.05 (p=0.91, n=8)"
+"confidence_vs_suvr_distance_rho, CTRz 2 (visual read +)","-0.40 (p=0.6, n=4)"
+suvr_cutoff (Visual read),1.233 [1.213-1.376]
+suvr_cutoff (Model),1.562 [1.522-1.567]
+suvr_cutoff (difference),0.329 [0.000-0.350]
+"confidence_vs_suvr_distance_rho, model's own cut-off (all scans)","0.59 (p=0.042, n=12)"
+"confidence_vs_suvr_distance_rho, model's own cut-off (visual read −)","-0.05 (p=0.91, n=8)"
+"confidence_vs_suvr_distance_rho, model's own cut-off (visual read +)","0.60 (p=0.4, n=4)"

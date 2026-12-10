@@ -1,0 +1,43 @@
+variable_1,variable_2,association,measure,n,data
+Diagnosis,Amyloid,0.331,Cramér's V,60,Whole dataset
+Diagnosis,APOE ε4,0.074,Cramér's V,60,Whole dataset
+Diagnosis,Sex,0.075,Cramér's V,60,Whole dataset
+Diagnosis,Site,0.247,Cramér's V,60,Whole dataset
+Diagnosis,Visual read,0.615,Cramér's V,60,Whole dataset
+Diagnosis,Age,0.193,correlation ratio (eta),60,Whole dataset
+Amyloid,APOE ε4,0.005,Cramér's V,60,Whole dataset
+Amyloid,Sex,0.055,Cramér's V,60,Whole dataset
+Amyloid,Site,0.297,Cramér's V,60,Whole dataset
+Amyloid,Visual read,0.442,Cramér's V,60,Whole dataset
+Amyloid,Age,0.09,correlation ratio (eta),60,Whole dataset
+APOE ε4,Sex,0.096,Cramér's V,60,Whole dataset
+APOE ε4,Site,0.095,Cramér's V,60,Whole dataset
+APOE ε4,Visual read,0.007,Cramér's V,60,Whole dataset
+APOE ε4,Age,0.07,correlation ratio (eta),60,Whole dataset
+Sex,Site,0.263,Cramér's V,60,Whole dataset
+Sex,Visual read,0.15,Cramér's V,60,Whole dataset
+Sex,Age,0.009,correlation ratio (eta),60,Whole dataset
+Site,Visual read,0.392,Cramér's V,60,Whole dataset
+Site,Age,0.09,correlation ratio (eta),60,Whole dataset
+Visual read,Age,0.169,correlation ratio (eta),60,Whole dataset
+Diagnosis,Amyloid,0.316,Cramér's V,12,Test set
+Diagnosis,APOE ε4,0.359,Cramér's V,12,Test set
+Diagnosis,Sex,0.359,Cramér's V,12,Test set
+Diagnosis,Site,0.421,Cramér's V,12,Test set
+Diagnosis,Visual read,0.82,Cramér's V,12,Test set
+Diagnosis,Age,0.673,correlation ratio (eta),12,Test set
+Amyloid,APOE ε4,0.076,Cramér's V,12,Test set
+Amyloid,Sex,0.529,Cramér's V,12,Test set
+Amyloid,Site,0.632,Cramér's V,12,Test set
+Amyloid,Visual read,0.316,Cramér's V,12,Test set
+Amyloid,Age,0.203,correlation ratio (eta),12,Test set
+APOE ε4,Sex,0.029,Cramér's V,12,Test set
+APOE ε4,Site,0.239,Cramér's V,12,Test set
+APOE ε4,Visual read,0.12,Cramér's V,12,Test set
+APOE ε4,Age,0.2,correlation ratio (eta),12,Test set
+Sex,Site,0.632,Cramér's V,12,Test set
+Sex,Visual read,0.239,Cramér's V,12,Test set
+Sex,Age,0.229,correlation ratio (eta),12,Test set
+Site,Visual read,0.5,Cramér's V,12,Test set
+Site,Age,0.347,correlation ratio (eta),12,Test set
+Visual read,Age,0.511,correlation ratio (eta),12,Test set

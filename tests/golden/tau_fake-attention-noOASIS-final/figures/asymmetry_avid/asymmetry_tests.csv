@@ -1,0 +1,41 @@
+region,outcome,held equal,effect,note,estimate,lo,hi,p,n,p_fdr,p_fdr_all_regions
+MetaTemporal,read,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MetaTemporal,model call,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MetaTemporal,model log-odds (same read),same hotter side,log-odds per SD |LI|,,-0.213302578325391,-5.862408521621443,5.435803364970662,0.9410059439008593,12.0,0.9410059439008593,0.9410059439008593
+MetaTemporal,"model call, read + only",same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MetaTemporal,read,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MetaTemporal,model call,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MetaTemporal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,1.806902400605088,-17.655269997224085,21.269074798434264,0.8556090065902255,12.0,,
+MetaTemporal,"model call, read + only",check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+TemporoParietal,read,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+TemporoParietal,model call,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+TemporoParietal,model log-odds (same read),same hotter side,log-odds per SD |LI|,,-0.19338452525765448,-0.8666798466460209,0.47991079613071197,0.5734738838718304,12.0,0.5734738838718304,0.9175582141949287
+TemporoParietal,"model call, read + only",same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+TemporoParietal,read,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+TemporoParietal,model call,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+TemporoParietal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,1.7788290454581395,-15.988917345107694,19.54657543602397,0.8444356105641113,12.0,,
+TemporoParietal,"model call, read + only",check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Universal,read,same hotter side,odds ratio per SD |LI|,,0.0884439689516118,0.0009774760742513606,8.002585280570392,0.2913506838575156,12.0,0.5827013677150312,0.9175582141949287
+Universal,model call,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Universal,model log-odds (same read),same hotter side,log-odds per SD |LI|,,-0.536802437644353,-5.86512602929124,4.791521154002533,0.8434701257550561,12.0,0.8434701257550561,0.9410059439008593
+Universal,"model call, read + only",same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Universal,read,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Universal,model call,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Universal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,1.7089174608416953,-14.135005377884786,17.552840299568178,0.832574595941547,12.0,,
+Universal,"model call, read + only",check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MesialTemporal,read,same hotter side,odds ratio per SD |LI|,,0.33222099307453945,0.010033296903654981,11.000450729134384,0.5371670583775037,12.0,0.5441676937240512,0.9175582141949287
+MesialTemporal,model call,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MesialTemporal,model log-odds (same read),same hotter side,log-odds per SD |LI|,,-0.6690278818383677,-2.8309758013944926,1.4929200377177574,0.5441676937240512,12.0,0.5441676937240512,0.9175582141949287
+MesialTemporal,"model call, read + only",same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MesialTemporal,read,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MesialTemporal,model call,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+MesialTemporal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,1.1045573032241993,-5.485309465881895,7.6944240723302935,0.7425197291207519,12.0,,
+MesialTemporal,"model call, read + only",check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Frontal,read,same hotter side,odds ratio per SD |LI|,,0.7701055603386512,0.11854314146572605,5.002926080172914,0.7843827212398116,12.0,0.7843827212398116,0.9410059439008593
+Frontal,model call,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Frontal,model log-odds (same read),same hotter side,log-odds per SD |LI|,,1.9813590360214928,-1.1194093712000321,5.082127443243017,0.21042532113572332,12.0,0.42085064227144664,0.9175582141949287
+Frontal,"model call, read + only",same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Frontal,read,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Frontal,model call,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
+Frontal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,1.024429451965851,-5.9864421763656415,8.035301080297344,0.7745792904032042,12.0,,
+Frontal,"model call, read + only",check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,

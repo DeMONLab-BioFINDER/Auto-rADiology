@@ -1,0 +1,17 @@
+comparison,characteristic,discordant_k,discordant_n,reference_k,reference_n,discordant_pct,reference_pct,odds_ratio,ci_lo,ci_hi,fisher_p,note
+Model − / Read + vs Model + / Read +,Amyloid positive,2,2,2,2,100,100,1,0.01365,73.26,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model − / Read + vs Model − / Read −,Amyloid positive,2,2,3,7,100,42.9,6.429,0.2273,181.8,0.4444,zero cell: Haldane +0.5 for the odds ratio and CI
+Model + / Read − vs Model − / Read −,Amyloid positive,1,1,3,7,100,42.9,3.857,0.1174,126.7,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model + / Read − vs Model + / Read +,Amyloid positive,1,1,2,2,100,100,0.6,0.00728,49.45,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model − / Read + vs Model + / Read +,APOE ε4 carrier,1,2,1,2,50,50,1,0.01984,50.4,1,
+Model − / Read + vs Model − / Read −,APOE ε4 carrier,1,2,3,7,50,42.9,1.333,0.05712,31.12,1,
+Model + / Read − vs Model − / Read −,APOE ε4 carrier,0,1,3,7,0,42.9,0.4286,0.01304,14.08,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model + / Read − vs Model + / Read +,APOE ε4 carrier,0,1,1,2,0,50,0.3333,0.006614,16.8,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model − / Read + vs Model + / Read +,MCI or dementia (vs CU),1,2,0,0,50,,,,,,empty group
+Model − / Read + vs Model − / Read −,MCI or dementia (vs CU),1,2,2,7,50,28.6,2.5,0.09983,62.6,1,
+Model + / Read − vs Model − / Read −,MCI or dementia (vs CU),0,1,2,7,0,28.6,0.7333,0.02144,25.09,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model + / Read − vs Model + / Read +,MCI or dementia (vs CU),0,1,0,0,0,,,,,,empty group
+Model − / Read + vs Model + / Read +,Female,1,2,2,2,50,100,0.2,0.004533,8.825,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model − / Read + vs Model − / Read −,Female,1,2,4,7,50,57.1,0.75,0.03213,17.51,1,
+Model + / Read − vs Model − / Read −,Female,1,1,4,7,100,57.1,2.333,0.07102,76.67,1,zero cell: Haldane +0.5 for the odds ratio and CI
+Model + / Read − vs Model + / Read +,Female,1,1,2,2,100,100,0.6,0.00728,49.45,1,zero cell: Haldane +0.5 for the odds ratio and CI

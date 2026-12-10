@@ -1,0 +1,19 @@
+pair,group,n,agree_pct,kappa,ci_low,ci_high
+Model vs visual read,All,12,75.0,0.4,-0.172,1.0
+Visual read vs SUVR,All,12,75.0,0.4,-0.172,1.0
+Model vs SUVR,All,12,100.0,1.0,1.0,1.0
+Model vs visual read,Cog. unimpaired,7,71.4,-0.167,-0.4,0.0
+Visual read vs SUVR,Cog. unimpaired,7,71.4,-0.167,-0.4,0.0
+Model vs SUVR,Cog. unimpaired,7,100.0,1.0,1.0,1.0
+Model vs visual read,Cog. impaired,5,80.0,0.615,0.0,1.0
+Visual read vs SUVR,Cog. impaired,5,80.0,0.615,0.0,1.0
+Model vs SUVR,Cog. impaired,5,100.0,1.0,1.0,1.0
+Model vs visual read,Amyloid negative,4,100.0,,,
+Visual read vs SUVR,Amyloid negative,4,100.0,,,
+Model vs SUVR,Amyloid negative,4,100.0,,,
+Model vs visual read,Amyloid positive,8,62.5,0.25,-0.429,1.0
+Visual read vs SUVR,Amyloid positive,8,62.5,0.25,-0.429,1.0
+Model vs SUVR,Amyloid positive,8,100.0,1.0,1.0,1.0
+Model vs visual read,Borderline SUVR,2,0.0,0.0,0.0,0.0
+Visual read vs SUVR,Borderline SUVR,2,0.0,0.0,0.0,0.0
+Model vs SUVR,Borderline SUVR,2,100.0,,,
