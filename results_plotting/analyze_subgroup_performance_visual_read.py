@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Does the visual-read model agree with the read equally often in every subgroup? (SUVR-model
-counterpart: analyze_subgroup_performance_suvr.py.)
+counterpart: archive/results_plotting/analyze_subgroup_performance_suvr.py.)
 
 What is compared. How often the model disagrees with the read, each within its own visual-read group:
   - Model − / Visual read +: of the scans the visual read called POSITIVE, how many the model called

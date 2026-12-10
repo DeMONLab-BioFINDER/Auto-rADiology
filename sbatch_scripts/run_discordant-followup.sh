@@ -9,7 +9,7 @@
 #      (test and the external set; also test + external regional SUVR in one figure)
 #   1. reader votes (adds 6_grade_at_same_suvr.csv: reader tau score at the same meta-temporal SUVR)
 #   2. occlusion group maps (CenTauR shares + the share of evidence outside the cortex)
-#   3. occlusion_vs_tau.py (evidence share per CenTauR region next to the Read + vs Read - SUVR difference)
+#   3. (removed: occlusion_vs_tau.py, now in archive/results_plotting/)
 #   4. discordant_summary_table.py (one table: plain + same-tau-level results, collated)
 #   5. discordant_by_confidence.py (every disagreeing scan by confidence band, everything joined)
 #   6. amyloid_negative_read_positive.py (case series: what amyloid-negative Read + scans have in common)
@@ -113,9 +113,8 @@ for S in "${SETS[@]}"; do
   if [[ -f "$occ/summary.csv" ]]; then
     step "2 occlusion group maps $label" python results_plotting/occlusion_group_maps.py "$occ" --centaur_dir "$MASKS" \
       --atlas_dir "$DATA/atlases/lotter2025_mni_freesurfer" --label "$name"
-    step "3 evidence vs tau $label" python results_plotting/occlusion_vs_tau.py "$occ/group_maps" --demo_csv "$demo" --label "$name"
   else
-    echo "No merged occlusion folder $occ - steps 2-3 skipped for $label" | tee -a "$LOG"; FAILED+=("occlusion $label")
+    echo "No merged occlusion folder $occ - step 2 skipped for $label" | tee -a "$LOG"; FAILED+=("occlusion $label")
   fi
   step "4 summary table $label" python results_plotting/discordant_summary_table.py --figures "$fig" \
     --asymmetry_tests "$asym/asymmetry_tests.csv" --votes_dir "$votes_out" --label "$name"

@@ -67,7 +67,7 @@ def parse_arguments():
                               "column in the same run - keep imbalance-handling experiments isolated to one variable "
                               "at a time. No-ops with a warning if the named column isn't in the data.")
     parser.add_argument("--decision_threshold", type=float, default=0.5,
-                         help="Probability cutoff for visual_read predictions (prob > threshold -> positive). Kept at 0.5: on CV out-of-fold predictions 0.5 already gives ~98%% specificity (results_plotting/compare_thresholds_visual_read.py).")
+                         help="Probability cutoff for visual_read predictions (prob > threshold -> positive). Kept at 0.5: on CV out-of-fold predictions 0.5 already gives ~98%% specificity (archive/results_plotting/compare_thresholds_visual_read.py).")
     parser.add_argument("--reg_loss", type=str, default='smoothl1', choices=["mse","smoothl1"], help="regression loss name")
     parser.add_argument("--smoothl1_beta", type=float, default=0.2, help="Regression SmoothL1 beta in target units.")
     parser.add_argument("--num_workers", type=int, default=8) # 8 on the cluster, 2 on mac
@@ -78,7 +78,7 @@ def parse_arguments():
                         help="Random rotation augmentation on the training loader only: up to +/- this many degrees "
                              "about each axis (pitch = nodding forward/back, roll = ear to shoulder, yaw = turning), "
                              "about the centre of the box. Off by default. For cubic-voxel inputs (2 mm, MNI). "
-                             "e.g. --rot_aug_deg 15 3 3 for the head tilt measured in the 2 mm scans (scripts/check_t1_rotation.py).")
+                             "e.g. --rot_aug_deg 15 3 3 for the head tilt measured in the 2 mm scans (archive/scripts/check_t1_rotation.py).")
     parser.add_argument("--es_patience", "--patience", dest="es_patience", type=int, default=10, help="Early stopping patience in epochs.")
     parser.add_argument("--es_min_delta", "--min_delta", dest="es_min_delta", type=float, default=0.001, help="Minimum validation-loss improvement required to reset early stopping.")
     parser.add_argument("--run_kfold_cv", action=argparse.BooleanOptionalAction, default=False, help="Run k-fold CV on the training pool.")
@@ -108,9 +108,9 @@ def parse_arguments():
     parser.add_argument("--few_shot_iterations", type=int, default=100, help="Number of few-shot iterations to run.")
     parser.add_argument("--unfreeze_layers", type=int, default=1, help="Number of last layers to unfreeze during few-shot finetuning. (e.g., 1 = final linear layer; 2 = dropout + linear).")
 
-    # Ensemble / test-time augmentation (run_ensemble_eval.py)
+    # Ensemble / test-time augmentation (archive/run_ensemble_eval.py)
     parser.add_argument("--tta_passes", type=int, default=1,
-                         help="Number of augmented inference passes to average per model in run_ensemble_eval.py "
+                         help="Number of augmented inference passes to average per model in archive/run_ensemble_eval.py "
                               "(test-time augmentation over the random-flip augmentation in PETDataset.__getitem__). "
                               "1 (default) = no TTA, single deterministic pass. >1 reseeds torch's global RNG before "
                               "each pass (torch.manual_seed(seed + 1000*pass_i)) so passes actually differ - note this "

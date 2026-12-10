@@ -248,7 +248,7 @@ python results_plotting/plot_unseen_validation_results.py \
   --final_run_dir <path_to_external_validation_result_folder>
 
 # Regional SUVR model: ground-truth SUVR distributions (discovery + AVID, Universal + per-region)
-python results_plotting/plot_suvr_distributions.py
+python archive/results_plotting/plot_suvr_distributions.py  # archived: move back to results_plotting/ to run
 
 # Regional SUVR model: per-fold metric spread from a --run_kfold_cv run (e.g. submit_mse-cv5.sh)
 python results_plotting/plot_cv_summary.py \
@@ -259,12 +259,12 @@ python results_plotting/plot_visual_read_results.py \
   <path_to_result_folder>
 
 # Visual-read model: ground-truth class balance (discovery + AVID)
-python results_plotting/plot_visual_read_distributions.py
+python archive/results_plotting/plot_visual_read_distributions.py  # archived: move back to results_plotting/ to run
 ```
 
 All figures land in `<path_to_result_folder>/figures/` (AVID validation figures land in `<path_to_result_folder>/validation/figures/`, since `--final_run_dir` there is the validation subfolder). Shared plotting helpers (styling, formatting, figure builders, stats) live in [results_plotting/plot_utils.py](results_plotting/plot_utils.py) and are imported by all six scripts above.
 
-`submit_mse-final-47.sh`, `submit_mse-cv5.sh`, and `submit_visual-read-subset-test.sh` already call the matching plotting script automatically right after training, as a separate non-fatal step (a plotting bug won't mark the training job itself as failed) — you only need to run these by hand for AVID validation, ground-truth distributions, or to regenerate a run's figures later.
+`submit_mse-final-47.sh`, `submit_mse-cv5.sh`, and `archive/sbatch_scripts/submit_visual-read-subset-test.sh` already call the matching plotting script automatically right after training, as a separate non-fatal step (a plotting bug won't mark the training job itself as failed) — you only need to run these by hand for AVID validation, ground-truth distributions, or to regenerate a run's figures later.
 
 ## Generated Figures
 

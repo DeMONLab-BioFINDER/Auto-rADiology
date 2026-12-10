@@ -186,7 +186,7 @@ def run_fold(train_df, val_df, eval_df=None, args=None, fold_name: str = "", *, 
     metrics_test["decision_threshold"] = decision_threshold
 
     # The final model's validation scans too (per scan, same checkpoint), so model variants can be
-    # compared on validation without touching the test set (results_plotting/score_borderline_validation.py)
+    # compared on validation without touching the test set (archive/results_plotting/score_borderline_validation.py)
     if is_final_model and dl_va is not None:
         metrics_val, df_result_val = inference(model, dl_va, args.device, decision_threshold=decision_threshold)
         val_dir = os.path.join(args.output_path, "evaluation", args.dataset)

@@ -20,7 +20,7 @@
 # The log ends with "Median best_epoch across folds: N" -> pass N to submit_visual-read-final.sh.
 # Pooling: POOL=attention (or avgmax / topk) instead of global average pooling; the run name gets
 # "-<POOL>". Same seed and split as the average-pooling run, so the folds are identical and the two
-# can be compared scan by scan with results_plotting/compare_cv_runs_oof.py, e.g.
+# can be compared scan by scan with archive/results_plotting/compare_cv_runs_oof.py, e.g.
 #   POOL=attention sbatch submit_visual-read-cv5.sh tau_T1MNI_pts
 # Fewer pooling steps: NPOOLS=3 skips the last max pooling, so attention maps are twice as fine per side
 # (MNI 11x13x11 at 16 mm instead of 5x6x5 at 32 mm); the run name gets "-pools3", e.g.
@@ -30,7 +30,7 @@
 #   ROT_AUG="15 3 3" sbatch submit_visual-read-cv5.sh tau_raw_2mm_pts
 # Class balancing: BALANCE=visual_read oversamples Read + scans in training (--balance_sampling_by, inverse class
 # frequency, with replacement); the run name gets "-classbal". Same folds, so it compares scan by scan with the
-# unbalanced run (compare_cv_runs_oof.py), e.g.
+# unbalanced run (archive/results_plotting/compare_cv_runs_oof.py), e.g.
 #   POOL=attention BALANCE=visual_read sbatch submit_visual-read-cv5.sh tau_T1MNI_pts
 # Leaving a cohort out as an external set: EXCLUDE=OASIS (run name gets "-noOASIS"); the split is made
 # without it, so the final run with the same EXCLUDE gets the same train/test split, e.g.
