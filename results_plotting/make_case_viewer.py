@@ -622,7 +622,7 @@ TEMPLATE = r"""<!doctype html>
   :root { --bg: #0d1117; --panel: #161b22; --raised: #1f2631; --line: #2d3644; --text: #e6edf3; --muted: #9aa5b1;
           --accent: #4c8dff; --cross: #46e05a;
           /* brains: as tall as 1.2 x their width, but the page should fit the window (never below 260 px) */
-          --brain-max: max(260px, calc(100vh - 390px)); }
+          --brain-max: max(260px, calc(100vh - 440px));  /* leaves room for the FDA checkboxes below */ }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
                font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -635,6 +635,7 @@ TEMPLATE = r"""<!doctype html>
   .chip.agree { border-color: #2c6e3d; color: #86e3a4; }
   .chip.disagree { border-color: #8a5a12; color: #ffc56e; }
   #status { color: var(--muted); font-size: 13px; margin-left: auto; }
+  #readout:not(:empty) + #status { margin-left: 0; } #status:empty { display: none; }
   #status.err { color: #ff8a80; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
   #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 8px 12px; }
@@ -661,8 +662,9 @@ TEMPLATE = r"""<!doctype html>
   #locator { position: relative; height: 54px; flex: none; }
   #locator img { height: 54px; display: block; border-radius: 3px; image-rendering: auto; }
   #locator .line { position: absolute; background: var(--cross); box-shadow: 0 0 2px #000; }
-  #readout { display: flex; flex-wrap: wrap; gap: 4px 26px; padding: 7px 12px; margin: 8px 0; min-height: 36px;
-             font-size: 13px; font-variant-numeric: tabular-nums; }
+  #readout { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }  /* position, in the header */
+  #readout:empty { display: none; }
+  #toolbar { margin-bottom: 10px; }
   #readout .k { color: var(--muted); margin-right: 6px; }
   #readout .hint, .pval .hint { color: var(--muted); }
   .pval { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; padding: 7px 12px; min-height: 36px;
@@ -692,11 +694,12 @@ TEMPLATE = r"""<!doctype html>
             white-space: nowrap; font-size: 11px; color: var(--muted); }
   .legend { padding: 8px 12px 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
   .legend b.pos { color: #ffb347; font-weight: 600; } .legend b.neg { color: #6fb6ff; font-weight: 600; }
-  .regions { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 14px; }
-  .rtitle { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
-  .regions label { display: block; color: var(--text); white-space: normal; padding: 1px 0; }
-  .regions i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin: 0 6px 0 4px;
-               vertical-align: -1px; }
+  .regions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }  /* the two groups side by side */
+  .rtitle { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+  .regions label { display: flex; align-items: baseline; color: var(--text); white-space: normal; padding: 1px 0;
+                   font-size: 12.5px; line-height: 1.35; }  /* a wrapped name lines up after the colour square */
+  .regions input { flex: none; margin: 0; align-self: center; }
+  .regions i { flex: none; width: 10px; height: 10px; border-radius: 2px; margin: 0 6px 0 5px; align-self: center; }
   #info { margin-top: 14px; }
   .sech { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
@@ -733,7 +736,7 @@ TEMPLATE = r"""<!doctype html>
   details + details { margin-top: 6px; }
 </style></head>
 <body><div id="app">
-  <header><h1>__TITLE__</h1>__CHIPS__<span id="status">Loading…</span></header>
+  <header><h1>__TITLE__</h1>__CHIPS__<span id="readout"></span><span id="status">Loading…</span></header>
 
   <div id="toolbar" class="card">
     <div class="group"><span class="glabel">Plane</span>
@@ -751,7 +754,6 @@ TEMPLATE = r"""<!doctype html>
     <div class="group"><button class="btn" id="reset" title="Undo zoom and panning">Reset view</button></div>
   </div>
 
-  <div id="readout" class="card"><span class="hint">Click a spot on any brain: its position shows here, and each brain's value under that brain.</span></div>
 
   <div id="panes">
     <section class="pane card"><div class="phead"><div><h2>__LEFT_TITLE__</h2><div class="sub">__LEFT_SUB__</div></div></div>
@@ -772,7 +774,7 @@ TEMPLATE = r"""<!doctype html>
   __INFO__
   <details class="card"><summary>How to use</summary><ul>
     <li><b>Move through the brain</b> by scrolling on a brain (the slider follows), with the slider, or with the ‹ › buttons. The little picture next to the slider shows where the slice is.</li>
-    <li><b>Click</b> a spot to see its value under each brain (SUVR, occlusion, FDA region) and its position above them. All brains follow the same spot (green cross).</li>
+    <li><b>Click</b> a spot to see its value under each brain (SUVR, occlusion, FDA region); its position shows at the top right. All brains follow the same spot (green cross).</li>
     <li><b>Zoom</b> with the zoom slider or by pinching on a trackpad (ctrl + scroll with a mouse); zoom centres on the green cross. <b>Pan</b> by right-dragging; <i>Reset view</i> undoes both.</li>
     <li><b>Go to</b> jumps to the spot where hiding the scan changed the model's output most.</li>
     <li>In the <b>3D</b> FDA view, drag to turn the brain and scroll to zoom. The green dot is the current spot.</li></ul></details>
