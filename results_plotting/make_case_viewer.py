@@ -411,8 +411,7 @@ def info_section(demo, votes, summ, female_code: float) -> str:
     p = num(summ, "P_positive")
     grade = num(votes, "visual_read_3_cat")
     if reads or vr is not None or p is not None:
-        pills = "".join(f"<span class='pill {'pos' if r else 'neg'}' title='Reader {i}: {GRADE[r]}'>"
-                        f"Reader {i} <b>{'+' if r else '−'}</b>{' ' + GRADE[r].split(', ')[1] if r else ''}</span>"
+        pills = "".join(f"<span class='pill {'pos' if r else 'neg'}'>Reader {i} <b>{'+' if r else '−'}</b></span>"
                         for i, r in enumerate(reads, 1))
         items = [("Visual read", None if vr is None else ("<b class='hi'>positive</b>" if vr == 1 else "negative")
                   + (f" <span class='muted'>({vtext})</span>" if vtext else "")),
