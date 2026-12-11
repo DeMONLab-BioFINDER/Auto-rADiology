@@ -436,8 +436,12 @@ def info_section(demo, votes, summ, female_code: float) -> str:
                           "so a focal spot can be missed.</div>"))
     if not cards:
         return ""
-    return ("<section id='info'><h2 class='sech'>About this scan</h2><div class='cards'>"
-            + "".join(f"<div class='card ic'><h3>{t}</h3>{body}</div>" for t, body in cards) + "</div></section>")
+    # every card starts closed so nothing biases the read; open one at a time, or all
+    return ("<section id='info'><div class='sechrow'><h2 class='sech'>About this scan</h2>"
+            "<span class='muted'>Closed at first so it doesn't bias your read. Click a card to open it.</span>"
+            "<button class='btn' id='infoall'>Open all</button></div><div class='cards'>"
+            + "".join(f"<details class='card ic'><summary><h3>{t}</h3><span class='reveal'></span></summary>"
+                      f"<div class='icb'>{body}</div></details>" for t, body in cards) + "</div></section>")
 
 
 def header_chips(row, set_name: str, vtext: str = "") -> str:
@@ -702,9 +706,19 @@ TEMPLATE = r"""<!doctype html>
   #info { margin-top: 14px; }
   .sech { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
-  .ic { padding: 10px 14px 12px; }
+  .sechrow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; }
+  .sechrow .sech { margin: 0; } .sechrow .muted { font-size: 12.5px; } .sechrow .btn { margin-left: auto; }
+  .cards { align-items: start; }
+  details.ic { margin: 0; padding: 0; font-size: inherit; color: var(--text); }
+  details.ic summary { list-style: none; display: flex; align-items: center; justify-content: space-between;
+                       padding: 10px 14px; font-weight: normal; }
+  details.ic summary::-webkit-details-marker { display: none; }
+  details.ic summary:hover { background: var(--raised); border-radius: 8px; }
   .ic h3 { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em;
-           margin: 0 0 8px; }
+           margin: 0; }
+  .ic .reveal { font-size: 12px; color: var(--accent); } .ic .reveal::after { content: "Show ▾"; }
+  details.ic[open] .reveal::after { content: "Hide ▴"; }
+  .icb { padding: 0 14px 12px; }
   .ic dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13.5px; }
   .ic dt { color: var(--muted); } .ic dd { margin: 0; }
   .muted { color: var(--muted); } .small { font-size: 12px; margin-top: 8px; }
@@ -767,7 +781,7 @@ TEMPLATE = r"""<!doctype html>
     <li><b>Click</b> a spot to see its value under each brain (SUVR, occlusion, FDA region) and its position above them. All brains follow the same spot (green cross).</li>
     <li><b>Zoom</b> with the zoom slider or by pinching on a trackpad (ctrl + scroll with a mouse); zoom centres on the green cross. <b>Pan</b> by right-dragging; <i>Reset view</i> undoes both.</li>
     <li><b>Go to</b> jumps to the spot where hiding the scan changed the model's output most.</li>
-    <li>In the <b>3D</b> FDA view, drag to turn the brain and scroll to zoom; hover a surface for its name. The green dot is the current spot.</li></ul></details>
+    <li>In the <b>3D</b> FDA view, drag to turn the brain and scroll to zoom. The green dot is the current spot.</li></ul></details>
   <details class="card"><summary>About these views</summary><ul>
     <li><b>Reader view</b> imitates the readers' display: SUVR divided by the scan's whole-cerebellum mean, grey below 1.65 × cerebellum and coloured bands above, scale top 5.89. The readers used a hand-traced cerebellum on their own reoriented images (and white for low values); here it is the Centiloid cerebellum mask in MNI space, so it is close to what they saw, not identical.</li>
     <li><b>Occlusion</b>: each small block of the scan is hidden in turn and the change in the model's output is recorded there. Colours are scaled to this scan's 99th percentile.</li>
@@ -817,9 +831,15 @@ let view = 0, fdaMode = "slices", busy = false, moveDot = () => {};  // moveDot:
 const mmOf = (nv) => Array.from(nv.frac2mm(nv.scene.crosshairPos)).slice(0, 3);
 const goTo = (mm, from = null) => {
   if (busy) return; busy = true;
-  for (const nv of all) if (nv !== from) { nv.scene.crosshairPos = nv.mm2frac(mm); nv.drawScene(); }
+  for (const nv of all) if (nv !== from) { nv.scene.crosshairPos = nv.mm2frac(mm);
+    if (!(nv === F && fdaMode === "3d")) nv.drawScene(); }  // the hidden FDA canvas need not draw in 3D
   busy = false; update();
 };
+// scrolling and the slider ask for many positions a second; draw only the latest, once per screen frame, so slow
+// (software) graphics as in ThinLinc stay responsive - a busy page also makes Firefox scroll the page instead
+let pendingMm = null;
+const goSoon = (mm) => { const first = !pendingMm; pendingMm = mm;
+  if (first) requestAnimationFrame(() => { const m = pendingMm; pendingMm = null; goTo(m); }); };
 for (const nv of all) nv.onLocationChange = () => { if (!busy) goTo(mmOf(nv), nv); };
 
 // ---- slice slider ----
@@ -844,7 +864,7 @@ const placeLine = (a, v) => {
   if (a === 2) Object.assign(s, { top: `calc(${100 - f}% - 1px)`, left: 0, width: "100%", height: "2px" });
   else Object.assign(s, { left: `calc(${f}% - 1px)`, top: 0, width: "2px", height: "100%" });
 };
-slider.oninput = () => { const mm = mmOf(L); mm[AX[view]] = +slider.value; goTo(mm); };
+slider.oninput = () => { const mm = pendingMm ?? mmOf(L); mm[AX[view]] = +slider.value; goSoon(mm); };
 const step = (d) => { slider.value = +slider.value + 2 * d; slider.oninput(); };
 document.getElementById("prev").onclick = () => step(-1);
 document.getElementById("next").onclick = () => step(1);
@@ -904,7 +924,7 @@ const isoTrace = (sf) => {
     x[q] = sf.origin[0] + i * sf.spacing[0]; y[q] = sf.origin[1] + j * sf.spacing[1]; z[q] = sf.origin[2] + k * sf.spacing[2]; }
   return { type: "isosurface", x, y, z, value: v, isomin: 127.5, isomax: 255, surface: { count: 1 },
            opacity: sf.opacity, colorscale: [[0, sf.colour], [1, sf.colour]], showscale: false, name: sf.name,
-           hoverinfo: "name", caps: { x: { show: false }, y: { show: false }, z: { show: false } },
+           hoverinfo: "skip", caps: { x: { show: false }, y: { show: false }, z: { show: false } },
            lighting: { ambient: 0.5, diffuse: 0.8, specular: 0.2 }, visible: sf.region === 0 || regionOn(sf.region) };
 };
 const show3d = async () => {
@@ -916,9 +936,9 @@ const show3d = async () => {
     plotEl.innerHTML = "";
     const mm = mmOf(L), axis = { visible: false };
     await Plotly.newPlot(plotEl, [...D.surfaces.map(isoTrace),
-      { type: "scatter3d", mode: "markers", x: [mm[0]], y: [mm[1]], z: [mm[2]], name: "Current spot", hoverinfo: "name",
+      { type: "scatter3d", mode: "markers", x: [mm[0]], y: [mm[1]], z: [mm[2]], name: "Current spot", hoverinfo: "skip",
         marker: { size: 5, color: "#45e05a" } }],
-      { paper_bgcolor: "#000", showlegend: false, margin: { l: 0, r: 0, t: 0, b: 0 },
+      { paper_bgcolor: "#000", showlegend: false, hovermode: false,  // no hover popup (and no picking work) margin: { l: 0, r: 0, t: 0, b: 0 },
         scene: { bgcolor: "#000", aspectmode: "data", xaxis: axis, yaxis: axis, zaxis: axis,
                  camera: { eye: { x: -1.25, y: -0.47, z: 0.4 } } } },
       { displaylogo: false, responsive: true, displayModeBar: false });
@@ -926,8 +946,9 @@ const show3d = async () => {
   })().catch(() => { plotEl.innerHTML = '<div class="hint" style="padding:12px">Could not load the 3D view (needs internet once).</div>'; });
   await plotLoading;
 };
-moveDot = (mm) => { if (plotReady && fdaMode === "3d")
-  Plotly.restyle(plotEl, { x: [[mm[0]]], y: [[mm[1]]], z: [[mm[2]]] }, [D.surfaces.length]); };
+let dotTimer = 0;  // redraw the 3D scene once scrolling pauses, not on every slice
+moveDot = (mm) => { if (!plotReady || fdaMode !== "3d") return; clearTimeout(dotTimer);
+  dotTimer = setTimeout(() => Plotly.restyle(plotEl, { x: [[mm[0]]], y: [[mm[1]]], z: [[mm[2]]] }, [D.surfaces.length]), 250); };
 const fdaButtons = document.querySelectorAll("[data-fda]");
 fdaButtons.forEach(b => b.onclick = () => {
   fdaMode = b.dataset.fda;
@@ -974,10 +995,15 @@ wheelHandler = (nv, e) => {
   let n;  // a mouse notch (one big step) = one slice; trackpads send many small steps: one slice per ~40 px
   if (Math.abs(dy) >= 50) { n = Math.sign(dy); wheelSum = 0; }
   else { wheelSum += dy; n = Math.trunc(wheelSum / 40); if (!n) return; wheelSum -= n * 40; }
-  const mm = mmOf(L), [lo, hi] = D.ext[AXINFO[a].name];
+  const mm = [...(pendingMm ?? mmOf(L))], [lo, hi] = D.ext[AXINFO[a].name];
   mm[a] = Math.min(Math.max(mm[a] - 2 * Math.sign(n) * Math.min(Math.abs(n), 3), lo), hi);  // scroll up = up / front / right
-  goTo(mm);
+  goSoon(mm);
 };
+// the colour bar next to each brain scrolls the slices too (not the page)
+[["glL", L], ["glR", R], ["glF", F]].forEach(([id, nv]) => { if (!nv) return;
+  document.getElementById(id).closest(".body").addEventListener("wheel", (e) => {
+    if (!wheelHandler || (nv === F && fdaMode === "3d")) return;
+    wheelHandler(nv, e); }, { passive: false }); });
 const jumps = document.getElementById("jumps");
 if (!D.jumps.length) jumps.remove();
 for (const j of D.jumps) { const b = document.createElement("button"); b.className = `btn ${j.cls}`; b.textContent = j.label;
@@ -999,6 +1025,14 @@ document.querySelectorAll("[data-toggle]").forEach(c => c.onchange = applyLayers
 applyLayers();
 goTo(mmOf(L));
 setupSlider();
+
+const infoAll = document.getElementById("infoall");
+if (infoAll) infoAll.onclick = () => { const cards = [...document.querySelectorAll("details.ic")], open = !cards.every(c => c.open);
+  cards.forEach(c => c.open = open); infoAll.textContent = open ? "Close all" : "Open all"; };
+document.querySelectorAll("details.ic").forEach(c => c.ontoggle = () => { if (infoAll)
+  infoAll.textContent = [...document.querySelectorAll("details.ic")].every(x => x.open) ? "Close all" : "Open all"; });
+// #anon (for screenshots to share): no scan ID in the title or the tab
+if (location.hash.includes("anon")) { document.querySelector("header h1").textContent = "Example scan"; document.title = "Case viewer"; }
 
 // for testing: open at a given spot / view from the address, e.g. viewer.html#z10, #coronal, #fda3d
 const zh = location.hash.match(/z(-?\d+)/);
