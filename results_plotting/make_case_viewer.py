@@ -433,7 +433,6 @@ def info_section(demo, votes, summ, female_code: float) -> str:
         return ""
     # every card starts closed so nothing biases the read; open one at a time, or all
     return ("<section id='info'><div class='sechrow'><h2 class='sech'>About this scan</h2>"
-            "<span class='muted'>Closed at first so it doesn't bias your read. Click a card to open it.</span>"
             "<button class='btn' id='infoall'>Open all</button></div><div class='cards'>"
             + "".join(f"<details class='card ic'><summary><h3>{t}</h3><span class='reveal'></span></summary>"
                       f"<div class='icb'>{body}</div></details>" for t, body in cards) + "</div></section>")
