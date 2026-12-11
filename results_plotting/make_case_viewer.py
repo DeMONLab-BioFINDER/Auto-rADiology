@@ -78,7 +78,6 @@ CENTAUR = [("Universal", "Universal", 1.31), ("MetaTemporal", "Meta-temporal", 1
            ("MesialTemporal", "Mesial temporal", 1.35), ("TemporoParietal", "Temporo-parietal", 1.30),
            ("Frontal", "Frontal", 1.29)]
 DX_NAMES = {"cu": "Cognitively unimpaired (CU)", "mci": "MCI", "alzcs dem": "AD dementia"}
-GRADE = {0: "negative", 1: "positive, moderate", 2: "positive, frequent"}  # read_1..3 / visual_read_3_cat (Stam)
 READ_COLS = ["read_1", "read_2", "read_3"]
 
 # MNI model input grid (tau_T1MNI_pts, RAS), the same as voxelwise_visual_read.py
@@ -409,13 +408,11 @@ def info_section(demo, votes, summ, female_code: float) -> str:
     reads, vtext = vote_summary(votes)
     vr = num(summ, "visual_read") if summ is not None else num(demo, "visual_read")
     p = num(summ, "P_positive")
-    grade = num(votes, "visual_read_3_cat")
     if reads or vr is not None or p is not None:
         pills = "".join(f"<span class='pill {'pos' if r else 'neg'}'>Reader {i} <b>{'+' if r else '−'}</b></span>"
                         for i, r in enumerate(reads, 1))
         items = [("Visual read", None if vr is None else ("<b class='hi'>positive</b>" if vr == 1 else "negative")
                   + (f" <span class='muted'>({vtext})</span>" if vtext else "")),
-                 ("Tau grade", None if not grade else GRADE.get(int(grade), f"{grade:g}").split(", ")[-1]),
                  ("Model", None if p is None else f"{'positive' if p >= 0.5 else 'negative'} "
                                                   f"<span class='muted'>(P(+) = {p:.2f}, cut-off 0.5)</span>")]
         cards.append(("Visual read and model", (f"<div class='pills'>{pills}</div>" if pills else "") + dl(items)))
