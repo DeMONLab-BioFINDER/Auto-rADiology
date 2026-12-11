@@ -405,14 +405,13 @@ def info_section(demo, votes, summ, female_code: float) -> str:
             ("APOE ε4", None if apoe is None else ("carrier" if apoe == 1 else "non-carrier")),
         ])))
 
-    reads, vtext = vote_summary(votes)
+    reads, _ = vote_summary(votes)
     vr = num(summ, "visual_read") if summ is not None else num(demo, "visual_read")
     p = num(summ, "P_positive")
     if reads or vr is not None or p is not None:
         pills = "".join(f"<span class='pill {'pos' if r else 'neg'}'>Reader {i} <b>{'+' if r else '−'}</b></span>"
                         for i, r in enumerate(reads, 1))
-        items = [("Visual read", None if vr is None else ("<b class='hi'>positive</b>" if vr == 1 else "negative")
-                  + (f" <span class='muted'>({vtext})</span>" if vtext else "")),
+        items = [("Visual read", None if vr is None else ("<b class='hi'>positive</b>" if vr == 1 else "negative")),
                  ("Model", None if p is None else f"{'positive' if p >= 0.5 else 'negative'} "
                                                   f"<span class='muted'>(P(+) = {p:.2f}, cut-off 0.5)</span>")]
         cards.append(("Visual read and model", (f"<div class='pills'>{pills}</div>" if pills else "") + dl(items)))
