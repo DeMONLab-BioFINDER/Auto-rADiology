@@ -40,6 +40,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["mathtext.default"] = "regular"  # subscript z in CenTauR$_z$ in the same upright font as the label text
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -175,7 +176,7 @@ def panel_roc(ax, data: dict):
     region = REGION_NAMES.get(REGION, REGION)
     for score, call, colour, name, point in [("prob", "pred", CUSTOM_PALETTE[0], "Model", "Model, threshold 0.5"),
                                              ("suvr", "rule", CUSTOM_PALETTE[1], f"{region} SUVR",
-                                              f"SUVR threshold {CUTOFF:.2f} (CenTauRz 2)")]:
+                                              f"SUVR threshold {CUTOFF:.2f} (CenTauR$_z$ 2)")]:
         fpr, tpr, _ = roc_curve(d["y"], d[score])
         ax.plot(fpr, tpr, color=colour, linewidth=2.2, label=f"{name} (AUC = {roc_auc_score(d['y'], d[score]):.2f})")
         ax.plot(d.loc[neg, call].mean(), d.loc[pos, call].mean(), ls="None", marker="o", ms=8, color=colour,
@@ -251,17 +252,17 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
     ax.patch.set_visible(False)
     # SUVR ranges along the bottom; the same bins in CenTauRz along the top (Jake, 7 Dec: CenTauRz as a second
     # x-axis), so the borderline band (CenTauRz 1-3, the two middle bins) can be read off directly
-    xlabel = f"{REGION_NAMES.get(REGION, REGION)} SUVR (threshold {CUTOFF:.2f} = CenTauRz 2)"
+    xlabel = f"{REGION_NAMES.get(REGION, REGION)} SUVR (threshold {CUTOFF:.2f} = CenTauR$_z$ 2)"
     if CTRZ_AXIS == "bottom":  # CenTauRz under each SUVR range, in brackets
         ax.set_xticks(x, [f"{b[2]}\n({b[3]})" for b in BINS])
-        xlabel = f"{REGION_NAMES.get(REGION, REGION)} SUVR (CenTauRz); threshold {CUTOFF:.2f} = CenTauRz 2"
+        xlabel = f"{REGION_NAMES.get(REGION, REGION)} SUVR (CenTauR$_z$); threshold {CUTOFF:.2f} = CenTauR$_z$ 2"
     else:
         ax.set_xticks(x, labels)
     if CTRZ_AXIS == "top":
         top = ax.secondary_xaxis("top")
         top.set_xticks(x, [b[3] for b in BINS])
         top.tick_params(labelsize=TICK, length=0, pad=2)
-        top.set_xlabel("CenTauRz", fontsize=LABEL - 1, labelpad=4)
+        top.set_xlabel("CenTauR$_z$", fontsize=LABEL - 1, labelpad=4)
     ax.set_ylim(0, 102)  # full 0-100% axis (not zoomed); the legend box sits bottom left, below every line
     style(ax, title, xlabel, "Agreement (%)")
     if CTRZ_AXIS == "top":
@@ -296,7 +297,7 @@ def panel_disagreements(ax, d: pd.DataFrame, title: str, legend: bool):
                     zorder=3, label=label if i == 0 else None)
     for i, roi in enumerate(rois):  # light grey, behind the dots
         ax.hlines(CENTAUR_FTP_CTRZ2_SUVR[roi], i - 0.4, i + 0.4, color="0.55", ls="--", lw=1.2, zorder=1,
-                  label="Threshold (CenTauRz 2)" if i == 0 else None)
+                  label="Threshold (CenTauR$_z$ 2)" if i == 0 else None)
     ax.set_xticks(range(len(rois)), [REGION_NAMES[r] for r in rois], rotation=35, ha="right", rotation_mode="anchor")
     ax.set_xlim(-0.55, len(rois) - 0.45)
     style(ax, title, "", "SUVR, median [IQR]")
