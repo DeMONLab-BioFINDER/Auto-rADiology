@@ -217,14 +217,6 @@ def compute_regression_stats(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     return {"n": n, "mae": mae, "rmse": rmse, "r2": r2, "pearson_r": pearson_r, "bias": bias}
 
 
-def compute_region_stats_table(df_preds_wide: pd.DataFrame, targets: list[str]) -> pd.DataFrame:
-    rows = []
-    for target in order_targets(targets):
-        y_true, y_pred = get_valid_target_values(df_preds_wide, target)
-        rows.append({"target": target, **compute_regression_stats(y_true, y_pred)})
-    return pd.DataFrame(rows)
-
-
 def find_demo_csv() -> Path | None:
     script_path = Path(__file__).resolve()
     demo_candidates = [
@@ -584,55 +576,6 @@ def make_bland_altman_panel(
     plt.close(fig)
 
 
-def make_suvr_distribution_panel(
-    demo_path: Path,
-    out_dir: Path,
-    targets: list[str],
-    title: str,
-    filename: str,
-):
-    df_demo = pd.read_csv(demo_path)
-    targets = [t for t in order_targets(targets) if t in df_demo.columns]
-    if not targets:
-        return
-
-    n_cols = 2 if len(targets) > 1 else 1
-    n_rows = math.ceil(len(targets) / n_cols)
-    fig, axes = plt.subplots(n_rows, n_cols, figsize=(5.2 * n_cols, 4.6 * n_rows), squeeze=False)
-
-    single_plot = len(targets) == 1
-    for idx, target in enumerate(targets):
-        r = idx // n_cols
-        c = idx % n_cols
-        ax = axes[r][c]
-
-        values = pd.to_numeric(df_demo[target], errors="coerce").dropna()
-        if values.empty:
-            ax.set_visible(False)
-            continue
-
-        sns.histplot(values, bins=22, kde=True, ax=ax, color=SEABORN_COLORS[0])
-        if single_plot:
-            plot_title = title
-        else:
-            target_label = format_suvr_label(pretty_region_name(target))
-            plot_title = target_label.replace(" SUVR", "")
-        style_axes(
-            ax,
-            plot_title,
-            "SUVR",
-            "Count",
-        )
-
-    hide_unused_axes(axes, len(targets), n_rows * n_cols, n_cols)
-    if not single_plot:
-        add_panel_labels(axes, [chr(ord("A") + i) for i in range(len(targets))], xytext=(-3, 2), fontsize=13)
-
-    finalize_figure(fig, rect=(0.0, 0.0, 0.99, 0.99))
-    save_figure(fig, out_dir / filename, dpi=300)
-    plt.close(fig)
-
-
 SUBGROUP_COLUMNS = [
     ("dx_grouped", "Diagnosis"),
     ("site", "Site"),
@@ -744,60 +687,6 @@ def make_subgroup_mae_panel(df_long: pd.DataFrame, out_dir: Path, filename: str 
 # ------------------------------
 # Classification (visual-read) figure builders
 # ------------------------------
-CLASS_LABELS = {0: "Negative", 1: "Positive"}
-CLASS_PALETTE = {"Negative": CUSTOM_PALETTE[0], "Positive": CUSTOM_PALETTE[1]}
-
-
-def make_class_balance_panel(
-    df_demo: pd.DataFrame,
-    out_dir: Path,
-    filename: str = "visual_read_class_balance.png",
-    target_col: str = "visual_read",
-    group_col: str = "site",
-    title: str = "Visual read distribution",
-):
-    """Overall positive/negative counts, plus a breakdown by `group_col` if present."""
-    df = df_demo.copy()
-    df[target_col] = pd.to_numeric(df[target_col], errors="coerce")
-    df = df.dropna(subset=[target_col])
-    if df.empty:
-        return
-    df["_label"] = df[target_col].round().astype(int).map(CLASS_LABELS)
-    order = [label for label in ("Negative", "Positive") if label in set(df["_label"])]
-
-    has_group = group_col in df.columns and df[group_col].notna().any()
-    n_cols = 2 if has_group else 1
-    fig, axes = plt.subplots(1, n_cols, figsize=(5.6 * n_cols, 5.0), squeeze=False)
-    axes = axes[0]
-
-    ax = axes[0]
-    counts = df["_label"].value_counts().reindex(order)
-    sns.barplot(x=order, y=counts.to_numpy(), hue=order, order=order, hue_order=order,
-                palette=[CLASS_PALETTE[o] for o in order], ax=ax, legend=False)
-    for i, v in enumerate(counts.to_numpy()):
-        ax.text(i, v, f"n={int(v)}", ha="center", va="bottom", fontsize=TICK_SIZE)
-    style_axes(ax, title, "Visual read", "Count")
-
-    if has_group:
-        ax = axes[1]
-        tmp = df[[group_col, "_label"]].copy()
-        tmp[group_col] = tmp[group_col].astype("string").fillna("NA")
-        group_order = get_display_order(tmp[group_col], group_col)
-        sns.countplot(data=tmp, x=group_col, hue="_label", order=group_order, hue_order=order,
-                      palette=[CLASS_PALETTE[o] for o in order], ax=ax)
-        style_axes(ax, f"{title} by {group_col}", group_col, "Count", xrotation=20)
-        style_legend(ax, title="Visual read", loc="best")
-
-    finalize_figure(fig, rect=(0.0, 0.0, 0.99, 0.99))
-    save_figure(fig, out_dir / filename, dpi=300)
-    plt.close(fig)
-
-
-def compute_classification_stats(y_true: np.ndarray, y_prob: np.ndarray, threshold: float) -> dict:
-    y_pred = (y_prob >= threshold).astype(int)
-    return {"threshold": threshold, **compute_classification_stats_from_preds(y_true, y_pred)}
-
-
 def compute_classification_stats_from_preds(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     n = len(y_true)
     tp = int(np.sum((y_pred == 1) & (y_true == 1)))
@@ -998,136 +887,6 @@ def confusion_display_label(category: str, multiline: bool = False) -> str:
     model_val, human_val = CONFUSION_CATEGORY_MODEL_HUMAN[category]
     sep = " /\n" if multiline else " / "
     return f"Model {_SIGN[model_val]}{sep}Read {_SIGN[human_val]}"
-
-
-def make_confusion_category_distribution_panel(
-    df_preds: pd.DataFrame,
-    df_demo: pd.DataFrame,
-    out_dir: Path,
-    value_col: str = "Universal",
-    value_label: str | None = None,
-    filename: str = "visual_read_universal_suvr_by_outcome.png",
-    id_col_preds: str = "ID_ind",
-    id_col_demo: str = "ID",
-):
-    """Density (KDE) of a continuous variable (e.g. the Universal tau SUVR composite),
-    one line per confusion-matrix category (TP/TN/FP/FN) using the model's actual
-    predicted visual_read - shows whether discordant cases (FP/FN) sit near the
-    decision boundary rather than being clear-cut model errors."""
-    if value_col not in df_demo.columns:
-        print(f"[WARNING] '{value_col}' not found in demographics table; skipping confusion-category distribution panel.")
-        return
-
-    df = pd.merge(
-        df_preds[[id_col_preds, "y", "pred"]],
-        df_demo[[id_col_demo, value_col]],
-        left_on=id_col_preds, right_on=id_col_demo, how="left",
-    )
-    df["y"] = pd.to_numeric(df["y"], errors="coerce")
-    df["pred"] = pd.to_numeric(df["pred"], errors="coerce")
-    df[value_col] = pd.to_numeric(df[value_col], errors="coerce")
-    df = df.dropna(subset=["y", "pred", value_col])
-    if df.empty or df["y"].nunique() < 2:
-        return
-
-    y_true = df["y"].astype(int).to_numpy()
-    y_pred = df["pred"].astype(int).to_numpy()
-
-    df["_category"] = [CONFUSION_CATEGORY_LABELS[(t, p)] for t, p in zip(y_true, y_pred)]
-
-    order = [c for c in CONFUSION_CATEGORY_ORDER if (df["_category"] == c).sum() >= 2]
-    if not order:
-        return
-
-    fig, ax = plt.subplots(figsize=(7.5, 5.5))
-    for category in order:
-        vals = df.loc[df["_category"] == category, value_col]
-        sns.kdeplot(vals, ax=ax, color=CONFUSION_CATEGORY_PALETTE[category], linewidth=2.2,
-                    label=f"{confusion_display_label(category)} (n={len(vals)})")
-
-    # KDE's gaussian tails (plus any rare high outliers) can stretch the x-axis far past
-    # where scans actually concentrate, compressing the interesting part of the curve into
-    # a sliver. Clip the view to the 1st-99th percentile of the data (not the KDE's own
-    # range) so the bulk of the distribution is legible; the small cut tails are a display
-    # choice, not a change to the underlying density estimate.
-    lo, hi = np.percentile(df[value_col], [1, 99])
-    if hi > lo:
-        pad = (hi - lo) * 0.05
-        ax.set_xlim(lo - pad, hi + pad)
-
-    label = value_label or value_col
-    style_axes(ax, f"{label} by model and visual read", label, "Density")
-    style_legend(ax, loc="best")
-
-    finalize_figure(fig, rect=(0.0, 0.0, 0.99, 0.99))
-    save_figure(fig, out_dir / filename, dpi=300)
-    plt.close(fig)
-
-
-def make_confusion_category_categorical_panel(
-    df_preds: pd.DataFrame,
-    df_demo: pd.DataFrame,
-    out_dir: Path,
-    cat_col: str = "apoe",
-    cat_label: str | None = None,
-    filename: str | None = None,
-    id_col_preds: str = "ID_ind",
-    id_col_demo: str = "ID",
-):
-    """Within-group proportion of a categorical variable (e.g. APOE e4 carrier status),
-    one group of bars per confusion-matrix category (TP/TN/FP/FN) - an AD-epidemiology
-    construct-validity check: true positives should skew toward known AD risk factors
-    (APOE e4 carriage, etc.) more than true negatives, and discordant cases are the
-    interesting middle ground. Normalized within each category (not raw counts) since
-    FP/FN groups are typically much smaller than TP/TN."""
-    if cat_col not in df_demo.columns:
-        print(f"[WARNING] '{cat_col}' not found in demographics table; skipping confusion-category categorical panel.")
-        return
-
-    df = pd.merge(
-        df_preds[[id_col_preds, "y", "pred"]],
-        df_demo[[id_col_demo, cat_col]],
-        left_on=id_col_preds, right_on=id_col_demo, how="left",
-    )
-    df["y"] = pd.to_numeric(df["y"], errors="coerce")
-    df["pred"] = pd.to_numeric(df["pred"], errors="coerce")
-    df = df.dropna(subset=["y", "pred", cat_col])
-    if df.empty or df["y"].nunique() < 2:
-        return
-
-    y_true = df["y"].astype(int).to_numpy()
-    y_pred = df["pred"].astype(int).to_numpy()
-    df["_category"] = [CONFUSION_CATEGORY_LABELS[(t, p)] for t, p in zip(y_true, y_pred)]
-    df[cat_col] = df[cat_col].astype("string").fillna("NA")
-
-    order = [c for c in CONFUSION_CATEGORY_ORDER if (df["_category"] == c).sum() >= 2]
-    if not order:
-        return
-
-    cat_order = get_display_order(df[cat_col], cat_col)
-    proportions = (
-        df.groupby("_category")[cat_col]
-        .value_counts(normalize=True)
-        .rename("proportion")
-        .reset_index()
-    )
-
-    fig, ax = plt.subplots(figsize=(7.5, 5.5))
-    sns.barplot(
-        data=proportions, x="_category", y="proportion", hue=cat_col,
-        order=order, hue_order=cat_order, ax=ax,
-    )
-    label = cat_label or cat_col
-    counts = df["_category"].value_counts()
-    xticklabels = [f"{confusion_display_label(c, multiline=True)}\n(n={counts.get(c, 0)})" for c in order]
-    ax.set_xticks(range(len(order)))
-    ax.set_xticklabels(xticklabels)
-    style_axes(ax, f"{label} by model and visual read", "", "Proportion within group")
-    style_legend(ax, title=label, loc="best")
-
-    finalize_figure(fig, rect=(0.0, 0.0, 0.99, 0.99))
-    save_figure(fig, out_dir / (filename or f"visual_read_{cat_col}_by_outcome.png"), dpi=300)
-    plt.close(fig)
 
 
 # Subgroup figures show disagreement, not sensitivity/specificity: the visual read is the
@@ -1400,37 +1159,6 @@ def make_value_by_group_figure(
     if len(panels) > 1:
         add_panel_labels(axes, [chr(ord("A") + i) for i in range(len(panels))], xytext=(-10, 6), fontsize=13)
     _finish_subgroup_grid(fig, axes, len(panels), ylabel, title)
-    save_figure(fig, out_path, dpi=300)
-    plt.close(fig)
-    return True
-
-
-def make_value_vs_continuous_figure(
-    panels: list[tuple[str, np.ndarray, np.ndarray]],
-    xlabel: str,
-    ylabel: str,
-    title: str,
-    out_path: Path,
-) -> bool:
-    """One scatter panel per entry of `panels` = (panel title, x, y), with a straight-line fit as a
-    guide to the trend. For a continuous variable (age), so it never has to be cut into bands."""
-    panels = [(t, np.asarray(x, float), np.asarray(y, float)) for t, x, y in panels]
-    panels = [(t, x[m], y[m]) for t, x, y in panels if (m := np.isfinite(x) & np.isfinite(y)).sum() >= 2]
-    if not panels:
-        return False
-    fig, axes = _subgroup_panel_grid(len(panels), panel_w=4.6, panel_h=4.2)
-    for ax, (panel_title, x, y) in zip(axes.ravel(), panels):
-        ax.scatter(x, y, s=16, alpha=0.55, color=CUSTOM_PALETTE[0], edgecolor="none", zorder=2)
-        slope, intercept = np.polyfit(x, y, 1)
-        xs = np.linspace(x.min(), x.max(), 50)
-        ax.plot(xs, intercept + slope * xs, color="black", linewidth=1.8, zorder=3)
-        ax.set_title(f"{panel_title} (n={len(x)})", fontsize=TITLE_SIZE - 4, pad=8)
-        ax.set_xlabel(xlabel, fontsize=LABEL_SIZE - 2)
-        ax.grid(color="#DDDDDD", linewidth=0.8, zorder=0)
-        ax.set_axisbelow(True)
-        for spine in ("top", "right"):
-            ax.spines[spine].set_visible(False)
-    _finish_subgroup_grid(fig, axes, len(panels), ylabel, title)  # line = straight-line fit (say so in the caption)
     save_figure(fig, out_path, dpi=300)
     plt.close(fig)
     return True
@@ -1800,54 +1528,8 @@ def make_agreement_by_centiloid_panel(
     plt.close(fig)
 
 
-def _quantile_bin_labels(series: pd.Series, n_bins: int):
-    """Equal-count quantile bin edges/labels for a continuous column, with open-ended end
-    labels ("<x" / ">x") - used where no validated per-scan clinical cutoff exists, so bins
-    are data-driven rather than literature thresholds. Returns (None, None) if there isn't
-    enough distinct data to form at least 2 bins."""
-    n_bins = min(n_bins, series.nunique() - 1)
-    if n_bins < 2:
-        return None, None
-    try:
-        _, bin_edges = pd.qcut(series, q=n_bins, retbins=True, duplicates="drop")
-    except ValueError:
-        return None, None
-    if len(bin_edges) < 3:
-        return None, None
-
-    labels = []
-    for i in range(len(bin_edges) - 1):
-        lo, hi = bin_edges[i], bin_edges[i + 1]
-        if i == 0:
-            labels.append(f"<{hi:.2f}")
-        elif i == len(bin_edges) - 2:
-            labels.append(f">{lo:.2f}")
-        else:
-            labels.append(f"{lo:.2f}–{hi:.2f}")
-    return bin_edges, labels
-
-
-def _fixed_width_bin_labels(series: pd.Series, n_bins: int):
-    """Fixed-width bin edges/labels spanning this column's actual min-max range. Unlike
-    equal-count quantile bins (which are ~uniform population by construction and so make
-    the background histogram trivially flat), fixed-width bins reveal the true shape of
-    the distribution - e.g. a right-skewed SUVR distribution shows up as most scans
-    concentrated in the lower bins, which is the whole point of drawing that histogram."""
-    lo, hi = series.min(), series.max()
-    if not np.isfinite(lo) or not np.isfinite(hi) or lo >= hi:
-        return None, None
-    bin_edges = np.linspace(lo, hi, n_bins + 1)
-    labels = [f"{bin_edges[i]:.2f}–{bin_edges[i + 1]:.2f}" for i in range(n_bins)]
-    return bin_edges, labels
-
-
 _SUVR_BIN_STEPS = [round(0.9 + 0.1 * i, 1) for i in range(20)]  # 0.9, 1.0, ..., 2.8
 SUVR_BIN_EDGES = [-np.inf] + _SUVR_BIN_STEPS + [np.inf]
-SUVR_BIN_LABELS = (
-    ["<0.9"]
-    + [f"{_SUVR_BIN_STEPS[i]:.1f}–{_SUVR_BIN_STEPS[i + 1]:.1f}" for i in range(len(_SUVR_BIN_STEPS) - 1)]
-    + [">2.8"]
-)
 
 
 def _density_adaptive_bin_labels(series: pd.Series, base_edges: list[float], min_count: int = 15):
@@ -2073,84 +1755,6 @@ def make_agreement_by_value_panel(
     plt.close(fig)
 
 
-def make_classification_rate_by_value_panel(
-    df_preds: pd.DataFrame,
-    df_demo: pd.DataFrame,
-    out_dir: Path,
-    value_col: str,
-    value_label: str | None = None,
-    class_col: str = "y",
-    class_labels: tuple[str, str] = ("Negative (clinical read)", "Positive (clinical read)"),
-    n_bins: int = 6,
-    filename: str | None = None,
-    id_col_preds: str = "ID_ind",
-    id_col_demo: str = "ID",
-):
-    """Percentage classified negative vs. positive, binned over a quantitative SUVR column -
-    a calibration-style curve (same spirit as Moscoso et al. 2025's SUVR-vs-visual-read
-    figures) showing where classification rate transitions as quantitative tau burden
-    increases. Bins are data-driven equal-count quantiles of this run's own cohort, not a
-    literature/clinical cutoff (none validated for individual scans in these regions) -
-    end bins are shown open-ended ("<x" / ">x") since they're the sparsest, most
-    extreme-tail portions of the distribution. class_col defaults to the clinical read
-    (y); pass class_col="pred" to show the model's own call rate instead."""
-    if value_col not in df_demo.columns:
-        print(f"[WARNING] '{value_col}' not found in demographics table; skipping classification-rate-by-{value_col} panel.")
-        return
-
-    df = pd.merge(
-        df_preds[[id_col_preds, class_col]],
-        df_demo[[id_col_demo, value_col]],
-        left_on=id_col_preds, right_on=id_col_demo, how="left",
-    )
-    df[class_col] = pd.to_numeric(df[class_col], errors="coerce")
-    df[value_col] = pd.to_numeric(df[value_col], errors="coerce")
-    df = df.dropna(subset=[class_col, value_col])
-    if df.empty or df[class_col].nunique() < 2:
-        return
-
-    n_bins = min(n_bins, df[value_col].nunique() - 1)
-    if n_bins < 2:
-        return
-    try:
-        _, bin_edges = pd.qcut(df[value_col], q=n_bins, retbins=True, duplicates="drop")
-    except ValueError:
-        return
-    if len(bin_edges) < 3:
-        return
-
-    labels = []
-    for i in range(len(bin_edges) - 1):
-        lo, hi = bin_edges[i], bin_edges[i + 1]
-        if i == 0:
-            labels.append(f"<{hi:.2f}")
-        elif i == len(bin_edges) - 2:
-            labels.append(f">{lo:.2f}")
-        else:
-            labels.append(f"{lo:.2f}–{hi:.2f}")
-    df["_bin"] = pd.cut(df[value_col], bins=bin_edges, labels=labels, include_lowest=True)
-
-    rates = pd.crosstab(df["_bin"], df[class_col].astype(int), normalize="index") * 100
-    rates = rates.reindex(index=labels, columns=[0, 1], fill_value=0)
-    n_by_bin = df["_bin"].value_counts().reindex(labels, fill_value=0)
-
-    fig, ax = plt.subplots(figsize=(8.5, 5.5))
-    for cls, color, label in [(0, SEABORN_COLORS[0], class_labels[0]), (1, SEABORN_COLORS[1], class_labels[1])]:
-        ax.plot(labels, rates[cls], marker="o", markersize=7, linewidth=2.2, color=color, label=label)
-
-    ax.set_ylim(-2, 102)
-    label_x = value_label or value_col
-    style_axes(ax, f"Classification rate vs. {label_x}", label_x, "Percentage (%)", xrotation=30)
-    xticklabels = [f"{lab}\n(n={n_by_bin[lab]})" for lab in labels]
-    ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(xticklabels)
-    style_legend(ax, loc="center left")
-
-    finalize_figure(fig, rect=(0.0, 0.0, 0.99, 0.99))
-    save_figure(fig, out_dir / (filename or f"visual_read_classification_rate_by_{value_col.lower()}.png"), dpi=300)
-    plt.close(fig)
-
-
 def make_classification_breakdown_panel(
     df_preds: pd.DataFrame,
     out_dir: Path,
@@ -2253,56 +1857,3 @@ def make_classification_breakdown_violin_panel(
     plt.close(fig)
 
 
-def make_discordant_probability_violin_panel(
-    df_preds: pd.DataFrame,
-    out_dir: Path,
-    decision_threshold: float | None = None,
-    filename: str = "visual_read_discordant_probability_violin.png",
-):
-    """Predicted-probability distribution among discordant cases only (False Negatives:
-    model=0/human=1, and False Positives: model=1/human=0), as a violin+stripplot - shows
-    whether misses cluster near the decision threshold (borderline) or sit confidently on
-    the wrong side (a more striking model/rater disagreement), without the much larger
-    correctly-classified majority diluting the view the way the full-population
-    probability-by-class panel does."""
-    df = df_preds[["y", "pred", "prob"]].copy()
-    df["y"] = pd.to_numeric(df["y"], errors="coerce")
-    df["pred"] = pd.to_numeric(df["pred"], errors="coerce")
-    df["prob"] = pd.to_numeric(df["prob"], errors="coerce")
-    df = df.dropna(subset=["y", "pred", "prob"])
-    if df.empty:
-        return
-
-    y_int = df["y"].astype(int)
-    pred_int = df["pred"].astype(int)
-    df["_category"] = [CONFUSION_CATEGORY_LABELS[(t, p)] for t, p in zip(y_int, pred_int)]
-
-    order = [c for c in ["False Negative", "False Positive"] if (df["_category"] == c).sum() >= 1]
-    if not order:
-        return
-    plot_df = df[df["_category"].isin(order)]
-
-    fig, ax = plt.subplots(figsize=(6.5, 6))
-    sns.violinplot(
-        data=plot_df, x="_category", y="prob", order=order, ax=ax,
-        color=SEABORN_COLORS[0], inner="box", cut=0,
-    )
-    sns.stripplot(
-        data=plot_df, x="_category", y="prob", order=order, ax=ax,
-        color=SEABORN_COLORS[5], size=5, alpha=0.85, jitter=0.12, linewidth=0,
-    )
-    if decision_threshold is not None:
-        ax.axhline(decision_threshold, color="black", linestyle="--", linewidth=1.4,
-                   label=f"Decision threshold = {decision_threshold:.3f}")
-        style_legend(ax, loc="upper center")
-
-    counts = plot_df["_category"].value_counts()
-    xticklabels = [f"{confusion_display_label(c, multiline=True)}\n(n={counts.get(c, 0)})" for c in order]
-    ax.set_xticks(range(len(order)))
-    ax.set_xticklabels(xticklabels)
-    ax.set_ylim(-0.02, 1.02)
-    style_axes(ax, "Predicted probability among discordant cases", "", "Predicted probability")
-
-    finalize_figure(fig, rect=(0.0, 0.0, 0.99, 0.99))
-    save_figure(fig, out_dir / filename, dpi=300)
-    plt.close(fig)

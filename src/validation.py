@@ -6,7 +6,6 @@ import os
 import copy
 import torch
 import pickle
-import numpy as np
 import pandas as pd
 import torch.nn as nn
 from sklearn.model_selection import StratifiedShuffleSplit
@@ -270,56 +269,3 @@ def stratified_few_shot_split(df: pd.DataFrame, n_shot: int, stratify_col: str, 
     df_eval = df.iloc[eval_idx].reset_index(drop=True)
 
     return df_fs, df_eval
-
-
-def bootstrap_ci(values, n_boot=2000, ci=95, seed=0):
-    rng = np.random.default_rng(seed)
-    values = np.asarray(values)
-
-    boots = [
-        np.mean(rng.choice(values, size=len(values), replace=True))
-        for _ in range(n_boot)
-    ]
-
-    lo = np.percentile(boots, (100 - ci) / 2)
-    hi = np.percentile(boots, 100 - (100 - ci) / 2)
-
-    return float(np.mean(values)), float(lo), float(hi)
-
-
-def summarize_results(zero_metrics, few_metrics):
-    print("\n========== SUMMARY (mean ± CI) ==========")
-
-    keys = zero_metrics[0].keys()
-
-    for k in keys:
-        z_vals = [m[k] for m in zero_metrics if np.isfinite(m[k])]
-        f_vals = [m[k] for m in few_metrics if np.isfinite(m[k])]
-
-        if not z_vals or not f_vals:
-            continue
-
-        z_mean, z_lo, z_hi = bootstrap_ci(z_vals)
-        f_mean, f_lo, f_hi = bootstrap_ci(f_vals)
-
-        print(
-            f"{k:>10} | "
-            f"Zero: {z_mean:.3f} [{z_lo:.3f}, {z_hi:.3f}] | "
-            f"Few:  {f_mean:.3f} [{f_lo:.3f}, {f_hi:.3f}]"
-        )
-    print("=================DONE====================\n")
-
-
-def save_predictions(ycls, preds, probs, yreg, cents, any_cls, any_reg, out_csv):
-    if any_cls:
-        df = pd.DataFrame({"y":    np.concatenate(ycls),
-                           "pred": np.concatenate(preds),
-                           "prob": np.concatenate(probs)})
-    elif any_reg:
-        df = pd.DataFrame({"y":    np.concatenate(yreg),
-                           "pred": np.concatenate(cents)})
-    else:
-        raise ValueError("No valid predictions to save")
-
-    df.to_csv(out_csv, index=False)
-    return df
