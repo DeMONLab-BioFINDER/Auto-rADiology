@@ -63,8 +63,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from analysis.common.plot_utils import CUSTOM_PALETTE, external_name, resolve_path, resolve_predictions_csv
-from analysis.common.paths import REPO
+from analysis.common.paths import resolve_path, resolve_predictions_csv, REPO
+from analysis.common.style import CUSTOM_PALETTE, external_name
 
 GROUP_ORDER = ["unanimous", "split 2-1", "single reader"]
 READ_COLS = ["read_1", "read_2", "read_3"]

@@ -50,8 +50,10 @@ from PIL import Image
 from sklearn.metrics import cohen_kappa_score, roc_auc_score, roc_curve
 from statsmodels.stats.contingency_tables import mcnemar
 
-from analysis.common.plot_utils import (CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS, CONFUSION_CATEGORY_PALETTE, CUSTOM_PALETTE,
-                        external_name, find_demo_csv, resolve_path, wilson_interval)
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS
+from analysis.common.paths import find_demo_csv, resolve_path
+from analysis.common.stats import wilson_interval
+from analysis.common.style import CONFUSION_CATEGORY_PALETTE, CUSTOM_PALETTE, external_name
 from analysis.performance.regress_model_output_visual_read import find_ext_demo
 
 # set in main() from --region: the SUVR column, its CTRz-2 cut-off and the bins (from the test set's distribution)
@@ -78,7 +80,7 @@ PLAIN_LABELS = {"model vs read": "Model vs visual read", "cut-off vs read": "SUV
                 "model vs cut-off": "Model vs SUVR threshold"}
 SETS = {"test": "Held-out test", "avid": "External"}  # "avid" = the external set (--ext_dataset), whichever it is
 EXT = "AVID"
-TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # the plot_utils sizes, scaled down to fit three panels
+TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # the common/style.py sizes, scaled down to fit three panels
 WIDTH_PX = 1000
 
 
@@ -89,7 +91,7 @@ def cutoff_name() -> str:
 
 
 def style(ax, title: str, xlabel: str, ylabel: str):
-    """plot_utils.style_axes at panel-sized fonts."""
+    """common.style.style_axes at panel-sized fonts."""
     ax.set_title(title, fontsize=TITLE, pad=10)
     ax.set_xlabel(xlabel, fontsize=LABEL)
     ax.set_ylabel(ylabel, fontsize=LABEL)
@@ -227,7 +229,7 @@ def checkmark_table(ax):
         ax.text(x0 + 0.02, y, name, va="center", fontsize=TICK, **T)
         for cx, flag in zip(cols, flags):
             if flag:
-                sx, sy = 0.008, 0.024  # same shape and colour as plot_utils._draw_checkmark
+                sx, sy = 0.008, 0.024  # same shape and colour as common.panels._draw_checkmark
                 ax.add_line(Line2D([cx - sx, cx - sx * 0.25, cx + sx * 1.2], [y, y - sy * 0.9, y + sy], color="#2E8B45",
                                    lw=2.0, solid_capstyle="round", solid_joinstyle="round", **T))
 
@@ -273,7 +275,7 @@ def panel_agreement(ax, rows: pd.DataFrame, d: pd.DataFrame, title: str, legend:
 
 
 # Panel D: the three groups with a positive read or a concordant call, in the colours of the other discordance
-# figures (plot_utils.CONFUSION_CATEGORY_PALETTE); (read, call) -> label. Model + / Read − is left out (2-3 scans).
+# figures (common.style.CONFUSION_CATEGORY_PALETTE); (read, call) -> label. Model + / Read − is left out (2-3 scans).
 D_GROUPS = [((0, 0), "True Negative", "Model − / Read −"), ((1, 0), "False Negative", "Model − / Read +"),
             ((1, 1), "True Positive", "Model + / Read +")]
 D_ROIS = ["MesialTemporal", "MetaTemporal", "TemporoParietal", "Frontal", "Universal"]  # early-Braak to global

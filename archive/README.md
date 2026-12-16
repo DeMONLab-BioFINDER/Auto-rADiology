@@ -3,8 +3,10 @@
 Code that is no longer part of the active workflow (the Snakemake pipeline in `workflow/` and the scripts in
 `sbatch_scripts/`), kept for reference. Folders mirror where each file used to live.
 
-Archived files are **not maintained** and may not run from here: many import siblings such as `plot_utils.py`.
-To use one again, move it back (`git mv archive/results_plotting/x.py results_plotting/`) and check it still works.
+Archived files are **not maintained** and may not run from here: many import `plot_utils.py`, which has since been
+split into `analysis/common/` (style, paths, stats, centaur, subgroups, panels). To use one again, move it into the
+matching `analysis/<topic>/` folder, change its imports to `from analysis.common.<module> import ...`, and check it
+still works.
 
 | Folder | What | Why archived |
 | --- | --- | --- |

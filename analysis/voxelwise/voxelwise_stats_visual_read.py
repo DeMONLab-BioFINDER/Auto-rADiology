@@ -70,7 +70,9 @@ from scipy.ndimage import binary_dilation, gaussian_filter
 
 from analysis.common.atlas_utils import DKCortex, centaur_masks
 from analysis.viewers.make_case_viewer import region_zones
-from analysis.common.plot_utils import CENTAUR_FTP_CTRZ2_SUVR, add_subgroup_columns, find_demo_csv, resolve_path
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
+from analysis.common.paths import find_demo_csv, resolve_path
+from analysis.common.subgroups import add_subgroup_columns
 from analysis.performance.regress_model_output_visual_read import CLIP, find_ext_demo
 from analysis.voxelwise.voxelwise_visual_read import brain_mask_on_grid, suvr_images
 

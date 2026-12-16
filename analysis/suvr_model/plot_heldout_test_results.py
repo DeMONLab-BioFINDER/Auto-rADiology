@@ -6,18 +6,12 @@ from pathlib import Path
 import pandas as pd
 import seaborn as sns
 
-from analysis.common.plot_utils import (
-    CUSTOM_PALETTE,
-    combine_dx_groups,
-    find_demo_csv,
-    format_suvr_label,
-    infer_targets,
-    make_bland_altman_panel,
-    make_subgroup_mae_panel,
-    make_true_vs_predicted_panel,
-    resolve_existing_path,
-    resolve_path,
+from analysis.common.panels import (
+    infer_targets, make_bland_altman_panel, make_subgroup_mae_panel, make_true_vs_predicted_panel,
 )
+from analysis.common.paths import find_demo_csv, resolve_existing_path, resolve_path
+from analysis.common.style import CUSTOM_PALETTE, format_suvr_label
+from analysis.common.subgroups import combine_dx_groups
 
 DEFAULT_RESULTS_ROOT = Path("../../results")
 

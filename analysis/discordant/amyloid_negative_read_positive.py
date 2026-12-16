@@ -39,7 +39,7 @@ import pandas as pd
 
 from analysis.discordant.analyze_reader_votes import load_votes
 from analysis.discordant.discordant_by_confidence import band
-from analysis.common.plot_utils import CUSTOM_PALETTE
+from analysis.common.style import CUSTOM_PALETTE
 
 CL_CUT = 24  # amyloid positive = Centiloid > 24 in every cohort
 REGIONS = ["MesialTemporal", "MetaTemporal", "TemporoParietal", "Frontal", "Universal"]

@@ -15,7 +15,7 @@ a clear model error against a clearly-normal scan).
 
 "Quantitatively positive" means the region's SUVR is at or above the SUVR equivalent of
 CenTauRz = 2 (Villemagne et al. 2023, https://doi.org/10.1002/dad2.12454; per-region
-values in plot_utils.CENTAUR_FTP_CTRZ2_SUVR, ~1.34 for MetaTemporal, ~1.35 for
+values in common/centaur.py (CENTAUR_FTP_CTRZ2_SUVR), ~1.34 for MetaTemporal, ~1.35 for
 MesialTemporal). CTRz 2 is a group-level CenTauR convention, not a validated per-scan
 clinical cutoff (confirmed with Nadine's supervisor), so treat the split as descriptive.
 The cohort-relative percentile of each case (quant_percentile / mtl_percentile) is also
@@ -66,16 +66,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis.common.plot_utils import (
-    external_figures_dir,
-    CENTAUR_FTP_CTRZ2_SUVR,
-    CONFUSION_CATEGORY_LABELS,
-    confusion_display_label,
-    find_demo_csv,
-    resolve_existing_path,
-    resolve_path,
-)
-from analysis.common.paths import PROJ, REPO
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
+from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path, PROJ, REPO
+from analysis.common.style import CONFUSION_CATEGORY_LABELS, confusion_display_label
 
 DEFAULT_SUVR_COLS = ["Universal", "MetaTemporal", "MesialTemporal", "TemporoParietal", "Frontal"]
 DEFAULT_DEMO_COLS = ["site", "age", "gender", "dx", "apoe", "amyloid_status", "CDR", "CDR_SB"]

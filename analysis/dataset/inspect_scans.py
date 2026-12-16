@@ -33,8 +33,8 @@ import numpy as np
 import pandas as pd
 import torch
 
-from analysis.common.plot_utils import CENTAUR_FTP_EQUATIONS, find_demo_csv, resolve_path, resolve_predictions_csv
-from analysis.common.paths import REPO
+from analysis.common.centaur import CENTAUR_FTP_EQUATIONS
+from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv, REPO
 
 REGIONS = ["MetaTemporal", "TemporoParietal", "MesialTemporal", "Frontal", "Universal"]
 INFO_COLS = ["site", "visual_read", "dx", "age", "gender", "apoe", "amyloid_status", "CL", "CDR", "CDR_SB"]

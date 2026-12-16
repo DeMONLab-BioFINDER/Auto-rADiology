@@ -14,7 +14,7 @@ Accuracy and PPV are not compared: both move with how many positive scans a subg
 contain, so e.g. CU would look better than AD dementia mostly because CU scans are mostly clearly
 negative. Splitting by the visual read first removes that.
 
-Variables (fixed in advance, see add_subgroup_columns in plot_utils.py): diagnosis, sex, APOE e4,
+Variables (fixed in advance, see add_subgroup_columns in common/subgroups.py): diagnosis, sex, APOE e4,
 amyloid status, site, and age as a continuous number. The same groups are tested and plotted:
 groups with fewer than --min_level_n scans, and the "Other" diagnosis (a mix of non-AD conditions,
 see SUBGROUP_DESCRIBED_ONLY), are in the performance csv with tested = False but not tested or plotted.
@@ -62,21 +62,12 @@ from scipy import stats
 
 from analysis.performance.analyze_bias_significance import add_fdr_columns
 from analysis.discordant.list_discordant_cases import find_dataset_demo_csv
-from analysis.common.plot_utils import set_figure_set, with_set
-from analysis.common.plot_utils import (
-    SUBGROUP_DESCRIBED_ONLY,
-    SUBGROUP_MIN_LEVEL_N,
-    add_subgroup_columns,
-    bootstrap_auc_ci,
-    confusion_display_label,
-    find_demo_csv,
-    make_subgroup_disagreement_panel,
-    make_value_by_group_figure,
-    report_missing_by_site,
-    resolve_path,
-    resolve_predictions_csv,
-    wilson_interval,
-    within_strata_permutation_test,
+from analysis.common.panels import make_subgroup_disagreement_panel, make_value_by_group_figure
+from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv
+from analysis.common.stats import bootstrap_auc_ci, wilson_interval, within_strata_permutation_test
+from analysis.common.style import set_figure_set, with_set, confusion_display_label
+from analysis.common.subgroups import (
+    SUBGROUP_DESCRIBED_ONLY, SUBGROUP_MIN_LEVEL_N, add_subgroup_columns, report_missing_by_site,
 )
 
 ALPHA = 0.05

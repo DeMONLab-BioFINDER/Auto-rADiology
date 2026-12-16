@@ -38,7 +38,7 @@ from nilearn import image, plotting
 from PIL import Image
 
 from analysis.occlusion.occlusion_group_maps import FADE, OCC_CMAP  # same colours and fade as the per-scan and group occlusion maps
-from analysis.common.plot_utils import CUSTOM_PALETTE
+from analysis.common.style import CUSTOM_PALETTE
 
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # as ohbm_figure1.py
 WIDTH_PX = 1000

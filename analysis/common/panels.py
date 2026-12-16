@@ -1,169 +1,28 @@
-#!/usr/bin/env python3
-"""Shared plotting helpers and figure builders used by the analysis scripts."""
-
+"""Figure builders: one function per panel type (SUVR-model scatter / Bland-Altman, ROC, PR curve,
+probability by class, subgroup disagreement, agreement by Centiloid / SUVR, discordant tables)."""
 import math
 import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
-from matplotlib.patches import FancyBboxPatch, Rectangle
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from scipy import stats
-from sklearn.metrics import roc_auc_score, roc_curve, average_precision_score, precision_recall_curve
-from statsmodels.stats.multitest import multipletests
-from analysis.common.paths import PROJ, REPO
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyBboxPatch, Rectangle
+from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score, roc_curve
 
-CUSTOM_PALETTE = [
-    "#4B82BF",  # blue
-    "#D75B8A",  # rose (replaces harsh red)
-    "#855EC0",  # purple
-    "#53B59E",  # teal-green
-    "#EAA31D",  # gold (replaces bright yellow)
-    "#F27A40",  # terracotta (replaces bright orange)
-    "#C68BCF",  # lavender-pink
-]
-SEABORN_COLORS = sns.color_palette(CUSTOM_PALETTE)
+from analysis.common.stats import compute_classification_stats_from_preds, compute_regression_stats
+from analysis.common.style import (
+    CONFUSION_CATEGORY_LABELS, CONFUSION_CATEGORY_ORDER, CONFUSION_CATEGORY_PALETTE, CUSTOM_PALETTE, LABEL_SIZE,
+    LEGEND_SIZE, SEABORN_COLORS, SUBGROUP_DISAGREEMENT, TICK_SIZE, TITLE_SIZE, _SIGN, add_panel_labels,
+    confusion_display_label, finalize_figure, get_category_palette, get_display_order, hide_unused_axes,
+    pretty_region_name, save_figure, style_axes, style_legend, with_set,
+)
+from analysis.common.subgroups import SUBGROUP_COLUMNS, _AGE_BIN_LABELS, bin_age_group
 
-TITLE_SIZE = 17
-LABEL_SIZE = 15
-TICK_SIZE = 12
-LEGEND_SIZE = 11
 
 PREFERRED_TARGET_ORDER = ["MetaTemporal", "MesialTemporal", "TemporoParietal", "Frontal"]
-
-
-# ------------------------------
-# Formatting helpers
-# ------------------------------
-FIGURE_SET_LABEL = ""  # data set named in figure titles ("held-out test" / "AVID"); set once per script
-
-
-def set_figure_set(out_dir, dataset: str) -> str:
-    """Name the data set for figure titles from where the figures go: <run>/validation/figures_<set> = external set."""
-    global FIGURE_SET_LABEL
-    FIGURE_SET_LABEL = external_name(dataset) if "validation" in Path(out_dir).parts else "held-out test"
-    return FIGURE_SET_LABEL
-
-
-def with_set(title: str) -> str:
-    """Figure title plus the data set, e.g. "Calibration, held-out test"."""
-    return f"{title}, {FIGURE_SET_LABEL}" if FIGURE_SET_LABEL else title
-
-
-def external_name(ext_dataset: str) -> str:
-    """Display name of an external set from its run_val.py dataset name: AVID_unseen -> AVID, OASIS_unseen -> OASIS."""
-    return ext_dataset.removesuffix("_unseen")
-
-
-def combine_dx_groups(s: pd.Series) -> pd.Series:
-    """CU / MCI / AlzCS dem kept as is; every other diagnosis (e.g. DLB, FTD) -> "Other".
-    A missing diagnosis stays missing rather than being counted as "Other"."""
-    s = s.astype("string")
-    s_norm = s.str.strip().str.lower()
-    dx_map = {
-        "cu": "CU",
-        "mci": "MCI",
-        "alzcs dem": "AlzCS dem",
-    }
-    out = s_norm.map(dx_map).fillna("Other").astype("string")
-    out[s.isna()] = pd.NA
-    return out
-
-
-def fdr_bh(p_values: pd.Series) -> np.ndarray:
-    """Benjamini-Hochberg adjusted p-values (statsmodels), aligned with the input (NaN in -> NaN out).
-
-    NaN inputs are excluded from the correction rather than carried through it: a test that could
-    not be run (a subgroup with one level, an empty contingency column) must not change the
-    adjustment for the tests that did run.
-    """
-    p_all = pd.to_numeric(p_values, errors="coerce").to_numpy(dtype=float)
-    out = np.full(len(p_all), np.nan, dtype=float)
-    valid = np.isfinite(p_all)
-    if valid.any():
-        out[valid] = multipletests(p_all[valid], method="fdr_bh")[1]
-    return out
-
-
-def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    """Wilson 95% interval for a proportion, as a (low, high) pair on the 0-1 scale.
-
-    Preferred over the normal approximation for the small groups this analysis keeps running
-    into (a site can contribute single-digit visual-read positives): it stays inside [0, 1]
-    and is still sensible at k = 0 or k = n, where the Wald interval collapses to zero width.
-    """
-    if n == 0:
-        return (np.nan, np.nan)
-    p = k / n
-    denom = 1 + z**2 / n
-    centre = (p + z**2 / (2 * n)) / denom
-    half = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / denom
-    return (max(0.0, centre - half), min(1.0, centre + half))
-
-
-def bootstrap_auc_ci(y_true: np.ndarray, y_prob: np.ndarray, n_boot: int = 2000,
-                     seed: int = 0) -> tuple[float, float, float]:
-    """AUC with a percentile bootstrap 95% CI, as (auc, low, high).
-
-    Bootstrap rather than DeLong for consistency with the kappa CIs in
-    plot_discordant_findings.py - one resampling convention across the repo, and at these group
-    sizes the two agree to about the second decimal anyway. Returns NaNs when a group has only
-    one class present, where AUC is undefined (common for a small site's read-positive count).
-    """
-    y_true = np.asarray(y_true)
-    y_prob = np.asarray(y_prob)
-    if len(np.unique(y_true)) < 2:
-        return (np.nan, np.nan, np.nan)
-    auc = roc_auc_score(y_true, y_prob)
-    rng = np.random.default_rng(seed)
-    boot = []
-    for idx in rng.integers(0, len(y_true), size=(n_boot, len(y_true))):
-        if len(np.unique(y_true[idx])) < 2:
-            continue
-        boot.append(roc_auc_score(y_true[idx], y_prob[idx]))
-    if not boot:
-        return (auc, np.nan, np.nan)
-    lo, hi = np.percentile(boot, [2.5, 97.5])
-    return (float(auc), float(lo), float(hi))
-
-
-def get_display_order(values: pd.Series, col: str):
-    present = set(values.astype("string").fillna("NA"))
-    preferred_orders = {
-        "dx_grouped": ["CU", "MCI", "AlzCS dem", "Other"],
-        "gender": ["1", "2", "NA"],
-        "amyloid_status": ["0.0", "1.0", "NA", "0", "1"],
-        "apoe": ["0.0", "1.0", "NA", "0", "1"],
-    }
-
-    if col in preferred_orders:
-        order = [x for x in preferred_orders[col] if x in present]
-        remaining = [x for x in values.value_counts().index if x not in order]
-        return order + remaining
-
-    return list(values.value_counts().index)
-
-
-def get_category_palette(order):
-    palette = {}
-    for i, value in enumerate(order):
-        palette[value] = CUSTOM_PALETTE[i % len(CUSTOM_PALETTE)]
-    return palette
-
-
-def pretty_region_name(name: str) -> str:
-    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(name))
-
-
-def format_suvr_label(display_target=None) -> str:
-    if display_target:
-        return f"{display_target} SUVR"
-    return "SUVR"
-
-
 
 
 def order_targets(targets: list[str]) -> list[str]:
@@ -199,85 +58,6 @@ def get_plot_limits(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, floa
     lo = float(np.nanmin([y_true.min(), y_pred.min()]))
     hi = float(np.nanmax([y_true.max(), y_pred.max()]))
     return lo, hi
-
-
-def compute_regression_stats(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
-    n = len(y_true)
-    if n == 0:
-        return {"n": 0, "mae": np.nan, "rmse": np.nan, "r2": np.nan, "pearson_r": np.nan, "bias": np.nan}
-
-    error = y_pred - y_true
-    mae = float(np.mean(np.abs(error)))
-    rmse = float(np.sqrt(np.mean(error**2)))
-    bias = float(np.mean(error))
-    ss_res = float(np.sum(error**2))
-    ss_tot = float(np.sum((y_true - y_true.mean()) ** 2))
-    r2 = float(1 - ss_res / ss_tot) if ss_tot > 0 else np.nan
-    pearson_r = float(np.corrcoef(y_true, y_pred)[0, 1]) if n > 1 else np.nan
-
-    return {"n": n, "mae": mae, "rmse": rmse, "r2": r2, "pearson_r": pearson_r, "bias": bias}
-
-
-def find_demo_csv() -> Path | None:
-    demo_candidates = [
-        REPO / "data" / "demo.csv",
-        PROJ / "data" / "demo.csv",
-    ]
-    return next((p for p in demo_candidates if p.exists()), None)
-
-
-def resolve_path(path_value: str | None, fallback_fn) -> Path | None:
-    """A CLI-supplied path wins; otherwise fall back to auto-detection (e.g. find_demo_csv).
-    Used for demographics CSVs that don't live at the default data/demo.csv (e.g. a
-    dataset-specific file like demo_test_subset_tau_raw.csv on the cluster)."""
-    if path_value:
-        return Path(path_value).expanduser().resolve()
-    return fallback_fn()
-
-
-def resolve_existing_path(candidates, label: str) -> Path:
-    for path in candidates:
-        if path.exists():
-            return path
-    searched = "\n".join(str(path) for path in candidates)
-    raise FileNotFoundError(f"Could not find {label}. Checked:\n{searched}")
-
-
-# ------------------------------
-# Figure scaffolding helpers
-# ------------------------------
-def finalize_figure(fig, *, rect=(0.0, 0.0, 0.97, 0.97)):
-    fig.tight_layout(rect=rect)
-
-
-def save_figure(fig, out_path: Path, **kwargs) -> bool:
-    fig.savefig(out_path, **kwargs)
-    return True
-
-
-def style_axes(ax, title: str, xlabel: str, ylabel: str, *, xrotation: int = 0):
-    # wrap=True measures the title against the actual figure width at render time (unlike a
-    # fixed character-count wrap), so it only wraps when the title would actually overflow.
-    ax.set_title(str(title), fontsize=TITLE_SIZE, pad=12, loc="center", wrap=True)
-    ax.set_xlabel(xlabel, fontsize=LABEL_SIZE)
-    ax.set_ylabel(ylabel, fontsize=LABEL_SIZE)
-    ax.tick_params(axis="x", rotation=xrotation, labelsize=TICK_SIZE)
-    ax.tick_params(axis="y", labelsize=TICK_SIZE)
-    ax.grid(alpha=0.28)
-
-
-def style_legend(ax, *, boxed: bool = True, **kwargs):
-    """Draws a rounded-corner frame around the legend (fancybox) with a translucent white
-    background by default, for every chart's legend - boxed=False opts back out to a
-    frameless legend for a specific panel if one ever needs it."""
-    if boxed:
-        legend = ax.legend(fontsize=LEGEND_SIZE, frameon=True, fancybox=True,
-                            framealpha=0.9, edgecolor="0.75", **kwargs)
-    else:
-        legend = ax.legend(fontsize=LEGEND_SIZE, frameon=False, **kwargs)
-    if legend is not None and legend.get_title() is not None:
-        legend.get_title().set_fontsize(LEGEND_SIZE)
-    return legend
 
 
 def _add_legend_avoidance_proxies(ax, bin_labels, pct_of_scans):
@@ -406,33 +186,6 @@ def _draw_cutoff_agreement_table(ax, value_col_label: str):
                 _draw_checkmark(fig, cx, ry)
 
 
-def add_panel_labels(axes, labels: list[str], *, xytext=(-14, 8), fontsize=14):
-    flat_axes = [ax for row in axes for ax in row]
-    for ax, label in zip(flat_axes, labels):
-        ax.annotate(
-            label,
-            xy=(0, 1),
-            xycoords="axes fraction",
-            xytext=xytext,
-            textcoords="offset points",
-            ha="right",
-            va="bottom",
-            fontsize=fontsize,
-            fontweight="bold",
-            clip_on=False,
-        )
-
-
-def hide_unused_axes(axes, start_idx: int, total_slots: int, n_cols: int):
-    for idx in range(start_idx, total_slots):
-        row_idx = idx // n_cols
-        col_idx = idx % n_cols
-        axes[row_idx][col_idx].set_visible(False)
-
-
-# ------------------------------
-# Figure builders
-# ------------------------------
 def make_true_vs_predicted_panel(
     df_preds_wide: pd.DataFrame,
     out_dir: Path,
@@ -576,24 +329,6 @@ def make_bland_altman_panel(
     plt.close(fig)
 
 
-SUBGROUP_COLUMNS = [
-    ("dx_grouped", "Diagnosis"),
-    ("site", "Site"),
-    ("gender", "Sex"),
-    ("apoe", "APOE"),
-    ("amyloid_status", "Amyloid status"),
-    ("age_group", "Age group"),
-    ("CDR", "CDR"),
-]
-
-_AGE_BIN_EDGES = [0, 60, 70, 80, 90, 200]
-_AGE_BIN_LABELS = ["<60", "60-70", "70-80", "80-90", "90+"]
-
-
-def bin_age_group(age: pd.Series) -> pd.Series:
-    return pd.cut(pd.to_numeric(age, errors="coerce"), bins=_AGE_BIN_EDGES, labels=_AGE_BIN_LABELS, right=False)
-
-
 def _subgroup_order(subj: pd.DataFrame, col: str) -> list[str]:
     if col == "site":
         return list(subj.groupby("site", observed=False)["mae"].median().sort_values().index)
@@ -682,35 +417,6 @@ def make_subgroup_mae_panel(df_long: pd.DataFrame, out_dir: Path, filename: str 
     finalize_figure(fig, rect=(0.0, 0.0, 0.995, 0.995))
     save_figure(fig, out_dir / filename, dpi=300)
     plt.close(fig)
-
-
-# ------------------------------
-# Classification (visual-read) figure builders
-# ------------------------------
-def compute_classification_stats_from_preds(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
-    n = len(y_true)
-    tp = int(np.sum((y_pred == 1) & (y_true == 1)))
-    tn = int(np.sum((y_pred == 0) & (y_true == 0)))
-    fp = int(np.sum((y_pred == 1) & (y_true == 0)))
-    fn = int(np.sum((y_pred == 0) & (y_true == 1)))
-
-    sensitivity = tp / (tp + fn) if (tp + fn) > 0 else np.nan
-    specificity = tn / (tn + fp) if (tn + fp) > 0 else np.nan
-    accuracy = (tp + tn) / n if n > 0 else np.nan
-    balanced_accuracy = np.nanmean([sensitivity, specificity])
-    precision = tp / (tp + fp) if (tp + fp) > 0 else np.nan  # == PPV
-    npv = tn / (tn + fn) if (tn + fn) > 0 else np.nan
-    f1 = (2 * precision * sensitivity / (precision + sensitivity)
-          if precision and sensitivity and (precision + sensitivity) > 0 else np.nan)
-    mcc_denom = np.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
-    mcc = ((tp * tn) - (fp * fn)) / mcc_denom if mcc_denom > 0 else np.nan
-
-    return {
-        "n": n, "tp": tp, "tn": tn, "fp": fp, "fn": fn,
-        "accuracy": accuracy, "sensitivity": sensitivity, "specificity": specificity,
-        "ppv": precision, "npv": npv,
-        "balanced_accuracy": balanced_accuracy, "f1": f1, "mcc": mcc,
-    }
 
 
 def make_roc_confusion_panel(
@@ -851,54 +557,6 @@ def make_probability_by_class_panel(
     plt.close(fig)
 
 
-CONFUSION_CATEGORY_LABELS = {
-    (0, 0): "True Negative",
-    (1, 1): "True Positive",
-    (0, 1): "False Positive",
-    (1, 0): "False Negative",
-}
-CONFUSION_CATEGORY_ORDER = ["True Negative", "True Positive", "False Positive", "False Negative"]
-CONFUSION_CATEGORY_PALETTE = {
-    "True Negative": CUSTOM_PALETTE[0],   # blue
-    "True Positive": CUSTOM_PALETTE[3],   # green
-    "False Positive": CUSTOM_PALETTE[1],  # red
-    "False Negative": CUSTOM_PALETTE[4],  # yellow
-}
-
-# (model, human) 0/1 pair for each category, used to render anything shown to a viewer
-# (legend labels, axis ticks) as "Model X, Visual read Y" instead of True/False
-# Positive/Negative - the clinical visual read isn't itself ground truth, so the TP/FP
-# convention bakes in an assumption the whole discordant-case analysis is questioning.
-# CONFUSION_CATEGORY_LABELS/ORDER/PALETTE above stay as the standard stats vocabulary
-# (sensitivity/specificity math, dict keys, CSV columns) - this mapping only controls
-# display text.
-CONFUSION_CATEGORY_MODEL_HUMAN = {
-    "True Negative": (0, 0),
-    "True Positive": (1, 1),
-    "False Positive": (1, 0),
-    "False Negative": (0, 1),
-}
-
-
-_SIGN = {0: "−", 1: "+"}  # minus sign (U+2212), not a hyphen - renders as a proper +/- pair
-
-
-def confusion_display_label(category: str, multiline: bool = False) -> str:
-    model_val, human_val = CONFUSION_CATEGORY_MODEL_HUMAN[category]
-    sep = " /\n" if multiline else " / "
-    return f"Model {_SIGN[model_val]}{sep}Read {_SIGN[human_val]}"
-
-
-# Subgroup figures show disagreement, not sensitivity/specificity: the visual read is the
-# reference, not the truth, so "Model − / Visual read + in 52% of A4's read-positive scans"
-# reads more directly than "sensitivity 48%". metric -> (disagreeing category, the read group
-# it is counted in). Same numbers: disagreement = 1 − sensitivity (or 1 − specificity).
-SUBGROUP_DISAGREEMENT = {
-    "sensitivity": ("False Negative", "Read + scans"),
-    "specificity": ("False Positive", "Read − scans"),
-}
-
-
 def _wrap_level(level, width: int = 12) -> str:
     """Break a long group name at its spaces so neighbouring tick labels do not collide."""
     words, lines, line = str(level).split(), [], ""
@@ -975,133 +633,6 @@ def make_subgroup_disagreement_panel(
     save_figure(fig, out_dir / filename, dpi=300)
     plt.close(fig)
     return True
-
-
-# ------------------------------
-# Subgroup analysis (shared by analyze_subgroup_performance_visual_read.py / _suvr.py)
-# ------------------------------
-SUBGROUP_MIN_LEVEL_N = 10  # a level below this is reported in the csv but not tested or plotted
-
-# Levels reported in the csv but never tested or plotted, whatever their size. "Other" diagnosis is
-# a mix of non-AD conditions (FTD, DLB, psychiatric, ...), so a difference driven by it cannot be
-# read as a diagnosis effect - and the model saw too few such scans in training (~1%) to judge.
-SUBGROUP_DESCRIBED_ONLY = {"_g_dx": ["Other"]}
-
-
-def external_figures_dir(run_dir: Path, dataset: str) -> Path:
-    """Figure folder of an external set: <run_dir>/validation/figures_<set>, e.g. figures_avid for AVID_unseen
-    (each external set its own folder, so several external sets never overwrite each other)."""
-    return Path(run_dir) / "validation" / f"figures_{external_name(dataset).lower()}"
-
-
-def resolve_predictions_csv(run_dir: Path, dataset: str) -> tuple[Path, Path]:
-    """(predictions csv, figure output dir) for a run, with the same priority as the other
-    analysis scripts: a run_val.py zero-shot external validation result first (figures to
-    <run_dir>/validation/figures_<set>), then the run's own held-out test result (figures to
-    <run_dir>/figures)."""
-    zeroshot = sorted((run_dir / "validation").glob(f"External_validation_{dataset}__*_zeroshot_results.csv"))
-    if zeroshot:
-        return zeroshot[0], external_figures_dir(run_dir, dataset)
-    preds_path = resolve_existing_path(
-        [
-            run_dir / "validation" / dataset / f"Test_{dataset}_results.csv",
-            run_dir / "evaluation" / dataset / f"Eval_{dataset}_results.csv",
-        ],
-        "predictions csv",
-    )
-    return preds_path, run_dir / "figures"
-
-
-def add_subgroup_columns(df: pd.DataFrame, female_code: float = 2) -> list[tuple[str, str, list]]:
-    """Adds one categorical column per subgroup variable; returns [(column, display name, levels)].
-
-    The list is fixed in advance and chosen so no two variables mostly describe the same people:
-    diagnosis, sex, APOE e4, amyloid status, site. Cognitive status, CDR and cognitive x amyloid
-    are deliberately absent - they largely repeat diagnosis, and testing them too would both
-    inflate the FDR family and invite comparing overlapping groups as if they were separate.
-    Age is not here either: each script tests it as a continuous number, never in bands.
-
-    A variable is skipped when its source column is missing or it has a single level (e.g. site
-    in a single-site external cohort such as AVID).
-    """
-    out = []
-
-    def add(col, name, series, order):
-        series = series.astype("string")
-        df[col] = series
-        present = set(series.dropna().unique())
-        levels = [level for level in order if level in present]
-        if len(levels) >= 2:
-            out.append((col, name, levels))
-
-    if "dx" in df.columns:
-        dx = combine_dx_groups(df["dx"]).replace({"AlzCS dem": "AD dementia"})
-        add("_g_dx", "Diagnosis", dx, ["CU", "MCI", "AD dementia"])  # "Other": see SUBGROUP_DESCRIBED_ONLY
-    if "gender" in df.columns:
-        sex = pd.to_numeric(df["gender"], errors="coerce")
-        add("_g_sex", "Sex", sex.map(lambda v: pd.NA if pd.isna(v) else ("Female" if v == female_code else "Male")),
-            ["Female", "Male"])
-    if "apoe" in df.columns:
-        apoe = pd.to_numeric(df["apoe"], errors="coerce")
-        add("_g_apoe", "APOE ε4", apoe.map({0: "Non-carrier", 1: "Carrier"}), ["Non-carrier", "Carrier"])
-    if "amyloid_status" in df.columns:
-        amy = pd.to_numeric(df["amyloid_status"], errors="coerce")
-        add("_g_amy", "Amyloid status", amy.map({0: "Aβ negative", 1: "Aβ positive"}),
-            ["Aβ negative", "Aβ positive"])
-    if "site" in df.columns:
-        site = df["site"].astype("string")
-        add("_g_site", "Site", site, sorted(site.dropna().unique()))
-    return out
-
-
-def within_strata_permutation_test(values, covariate, strata, n_perm: int = 10000, seed: int = 0):
-    """Is `values` associated with `covariate` once `strata` is accounted for?
-
-    Used for "does CDR-SB matter beyond diagnosis": both are ranked, each is compared only against
-    people in the same stratum (diagnosis), and the p-value comes from shuffling the covariate
-    within each stratum - so a difference that diagnosis alone explains cannot make it
-    significant. No model is fitted, so it copes with CDR-SB's pile of zeros and with a diagnosis
-    group where the model happens to be right every time.
-
-    Returns (statistic, p): the statistic is a within-stratum rank correlation (-1..1; positive =
-    higher covariate goes with higher values), the p-value is two-sided.
-    """
-    a = stats.rankdata(np.asarray(values, dtype=float))
-    c = stats.rankdata(np.asarray(covariate, dtype=float))
-    codes = pd.factorize(pd.Series(strata).astype("string"))[0]
-    a_c, c_c = a.copy(), c.copy()
-    for s in np.unique(codes):
-        idx = codes == s
-        a_c[idx] -= a[idx].mean()
-        c_c[idx] -= c[idx].mean()
-    denom = np.sqrt((a_c ** 2).sum() * (c_c ** 2).sum())
-    if denom == 0:
-        return np.nan, np.nan
-    observed = (a_c * c_c).sum() / denom
-
-    rng = np.random.default_rng(seed)
-    perms = np.empty((n_perm, len(c_c)))
-    for s in np.unique(codes):
-        idx = np.flatnonzero(codes == s)
-        perms[:, idx] = rng.permuted(np.tile(c_c[idx], (n_perm, 1)), axis=1)
-    null = perms @ a_c / denom
-    p_value = (1 + np.sum(np.abs(null) >= abs(observed) - 1e-12)) / (n_perm + 1)
-    return float(observed), float(p_value)
-
-
-def report_missing_by_site(df: pd.DataFrame, col: str, label: str) -> None:
-    """Print how many scans lack `col`, and name any site where it is missing for every scan
-    (e.g. a cohort that never collected CDR-SB) - those sites silently drop out of that test."""
-    missing = pd.to_numeric(df[col], errors="coerce").isna()
-    if not missing.any():
-        return
-    msg = f"[note] {label}: missing for {int(missing.sum())}/{len(df)} scans, which are left out of that test"
-    if "site" in df.columns:
-        by_site = missing.groupby(df["site"].astype("string")).mean()
-        absent = list(by_site[by_site == 1].index)
-        if absent:
-            msg += f" (no {label} at all for site: {', '.join(absent)})"
-    print(msg)
 
 
 def _subgroup_panel_grid(n_panels: int, panel_w: float, panel_h: float):
@@ -1340,23 +871,6 @@ def make_discordant_demographics_table(
         return
 
     pd.DataFrame([list(r) for r in rows], columns=col_labels).to_csv(out_dir / filename, index=False)
-
-
-# Flortaucipir (FTP) CenTauRz conversion, CTRz = slope * SUVR - intercept, per region, from
-# Villemagne et al. 2023 (Alzheimer's & Dementia: DADM 15:e12454), Table 1 (CL-SPM
-# pipeline). Only valid for SUVRs from the standard CenTauR pipeline with the CenTauR
-# inferior-cerebellar reference region (confirmed for this dataset). CTRz > 2 is the
-# CenTauR positivity convention, so the SUVR equivalent of CTRz = 2 is (2 + intercept) / slope.
-CENTAUR_FTP_EQUATIONS = {
-    "Universal": (13.63, 15.85),
-    "MesialTemporal": (10.42, 12.11),
-    "MetaTemporal": (12.95, 15.37),
-    "TemporoParietal": (13.75, 15.92),
-    "Frontal": (11.61, 13.01),
-}
-CENTAUR_FTP_CTRZ2_SUVR = {
-    region: (2.0 + intercept) / slope for region, (slope, intercept) in CENTAUR_FTP_EQUATIONS.items()
-}
 
 
 CENTILOID_BIN_EDGES = [-np.inf, -30, -20, -10, 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, np.inf]
@@ -1855,5 +1369,3 @@ def make_classification_breakdown_violin_panel(
     finalize_figure(fig, rect=(0.0, 0.0, 0.99, 0.99))
     save_figure(fig, out_dir / filename, dpi=300)
     plt.close(fig)
-
-

@@ -263,7 +263,7 @@ python analysis/performance/plot_visual_read_results.py \
 python archive/results_plotting/plot_visual_read_distributions.py  # archived: move back into analysis/ to run
 ```
 
-All figures land in `<path_to_result_folder>/figures/` (AVID validation figures land in `<path_to_result_folder>/validation/figures/`, since `--final_run_dir` there is the validation subfolder). Shared plotting helpers (styling, formatting, figure builders, stats) live in [analysis/common/plot_utils.py](analysis/common/plot_utils.py) and are imported by all six scripts above.
+All figures land in `<path_to_result_folder>/figures/` (AVID validation figures land in `<path_to_result_folder>/validation/figures/`, since `--final_run_dir` there is the validation subfolder). Shared helpers live in [analysis/common/](analysis/common/): `style.py` (colours, fonts, labels), `paths.py` (where data and results are), `stats.py`, `centaur.py` (CenTauR conversion and cut-offs), `subgroups.py` and `panels.py` (figure builders).
 
 `submit_mse-final-47.sh`, `submit_mse-cv5.sh`, and `archive/sbatch_scripts/submit_visual-read-subset-test.sh` already call the matching plotting script automatically right after training, as a separate non-fatal step (a plotting bug won't mark the training job itself as failed) — you only need to run these by hand for AVID validation, ground-truth distributions, or to regenerate a run's figures later.
 

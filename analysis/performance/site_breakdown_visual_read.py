@@ -3,21 +3,15 @@
 performance. An aggregate PPV/specificity can look strong while hiding poor
 behavior on one or two specific sites - this reveals whether that's happening,
 using the same stats already computed for the pooled run (see
-compute_classification_stats_from_preds in plot_utils.py)."""
+compute_classification_stats_from_preds in common/stats.py)."""
 
 import argparse
 from pathlib import Path
 
 import pandas as pd
 
-from analysis.common.plot_utils import (
-    external_figures_dir,
-    compute_classification_stats_from_preds,
-    find_demo_csv,
-    resolve_existing_path,
-    resolve_path,
-)
-from analysis.common.paths import PROJ, REPO
+from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path, PROJ, REPO
+from analysis.common.stats import compute_classification_stats_from_preds
 
 
 def parse_args():

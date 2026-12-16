@@ -25,7 +25,9 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from analysis.common.plot_utils import CONFUSION_CATEGORY_PALETTE, fdr_bh, find_demo_csv, resolve_path, resolve_predictions_csv
+from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv
+from analysis.common.stats import fdr_bh
+from analysis.common.style import CONFUSION_CATEGORY_PALETTE
 
 REGIONS = [("MetaTemporal", "Meta-temporal"), ("TemporoParietal", "Temporoparietal"),
            ("MesialTemporal", "Mesial temporal"), ("Frontal", "Frontal")]

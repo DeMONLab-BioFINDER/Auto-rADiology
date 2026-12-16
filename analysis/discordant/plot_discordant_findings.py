@@ -69,27 +69,14 @@ from scipy.stats import fisher_exact
 from statsmodels.stats.contingency_tables import Table2x2
 
 from analysis.discordant.list_discordant_cases import find_dataset_demo_csv, find_zeroshot_results_csv
-from analysis.common.plot_utils import set_figure_set, with_set
-from analysis.common.plot_utils import (
-    external_figures_dir,
-    CENTAUR_FTP_CTRZ2_SUVR,
-    CENTAUR_FTP_EQUATIONS,
-    CONFUSION_CATEGORY_LABELS,
-    CONFUSION_CATEGORY_PALETTE,
-    CUSTOM_PALETTE,
-    LABEL_SIZE,
-    TICK_SIZE,
-    TITLE_SIZE,
-    combine_dx_groups,
-    confusion_display_label,
-    find_demo_csv,
-    finalize_figure,
-    resolve_existing_path,
-    resolve_path,
-    save_figure,
-    style_legend,
-    wilson_interval,
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS
+from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path
+from analysis.common.stats import wilson_interval
+from analysis.common.style import (
+    set_figure_set, with_set, CONFUSION_CATEGORY_LABELS, CONFUSION_CATEGORY_PALETTE, CUSTOM_PALETTE, LABEL_SIZE,
+    TICK_SIZE, TITLE_SIZE, confusion_display_label, finalize_figure, save_figure, style_legend,
 )
+from analysis.common.subgroups import combine_dx_groups
 
 # Left-to-right order: each discordant group sits next to the group it is compared against.
 GROUP_ORDER = ["True Negative", "False Positive", "False Negative", "True Positive"]

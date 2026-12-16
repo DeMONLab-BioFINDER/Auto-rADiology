@@ -8,25 +8,15 @@ from pathlib import Path
 import pandas as pd
 import seaborn as sns
 
-from analysis.common.plot_utils import set_figure_set, with_set
-from analysis.common.plot_utils import (
-    external_figures_dir,
-    CENTAUR_FTP_CTRZ2_SUVR,
-    CENTILOID_BIN_EDGES,
-    CUSTOM_PALETTE,
-    find_demo_csv,
-    make_agreement_by_centiloid_panel,
-    make_agreement_by_value_panel,
-    make_classification_breakdown_panel,
-    make_classification_breakdown_violin_panel,
-    make_disagreement_counts_by_value_panel,
-    make_pr_curve_panel,
-    make_probability_by_class_panel,
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
+from analysis.common.panels import (
+    CENTILOID_BIN_EDGES, make_agreement_by_centiloid_panel, make_agreement_by_value_panel,
+    make_classification_breakdown_panel, make_classification_breakdown_violin_panel,
+    make_disagreement_counts_by_value_panel, make_pr_curve_panel, make_probability_by_class_panel,
     make_roc_confusion_panel,
-    resolve_existing_path,
-    resolve_path,
 )
-from analysis.common.paths import PROJ, REPO
+from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path, PROJ, REPO
+from analysis.common.style import set_figure_set, with_set, CUSTOM_PALETTE
 
 # Regional tau SUVR vs. classification outcome (model agreement/discordance by region).
 # Universal/MesialTemporal/MetaTemporal/TemporoParietal/Frontal are CenTauR's own
@@ -205,7 +195,7 @@ def main():
         # amyloid-positivity threshold). The tau SUVR cutoff per region is the SUVR
         # equivalent of the CenTauR positivity convention, CenTauRz = 2 (Villemagne et al.
         # 2023, flortaucipir equations, standard CenTauR pipeline SUVRs; see
-        # CENTAUR_FTP_CTRZ2_SUVR in plot_utils.py). It is a research convention, not a
+        # CENTAUR_FTP_CTRZ2_SUVR in common/centaur.py). It is a research convention, not a
         # validated individual-scan clinical cutoff, and it only moderately agrees with the
         # visual read (Karagianni et al. 2026), so disagreement with it is not itself an error.
         make_agreement_by_centiloid_panel(

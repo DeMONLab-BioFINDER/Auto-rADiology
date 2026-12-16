@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis.common import plot_utils as mod
+import seaborn as sns
+from analysis.common.panels import infer_targets, make_bland_altman_panel, make_true_vs_predicted_panel
+from analysis.common.style import CUSTOM_PALETTE
 
 
 def parse_args():
@@ -42,12 +44,12 @@ def load_prediction_table(csv_path: Path) -> pd.DataFrame:
 
 def main():
     args = parse_args()
-    mod.sns.set_theme(style="whitegrid", palette=mod.CUSTOM_PALETTE)
+    sns.set_theme(style="whitegrid", palette=CUSTOM_PALETTE)
 
     run_dir = Path(args.final_run_dir).resolve()
     csv_path = find_results_csv(run_dir, args.dataset)
     df = load_prediction_table(csv_path)
-    targets = mod.infer_targets(df)
+    targets = infer_targets(df)
     if not targets:
         raise ValueError(f"Could not infer target columns from {csv_path}")
 
@@ -56,7 +58,7 @@ def main():
 
     combined_path = out_dir / "suvr_true_vs_predicted_avid_unseen.png"
 
-    mod.make_true_vs_predicted_panel(
+    make_true_vs_predicted_panel(
         df,
         out_dir,
         targets,
@@ -64,7 +66,7 @@ def main():
         filename=combined_path.name,
         stats_csv_path=out_dir / "suvr_true_vs_predicted_avid_unseen_stats.csv",
     )
-    mod.make_bland_altman_panel(df, out_dir, targets, filename="suvr_bland_altman_avid_unseen.png")
+    make_bland_altman_panel(df, out_dir, targets, filename="suvr_bland_altman_avid_unseen.png")
     print(f"Saved combined comparison figure to: {combined_path}")
 
 

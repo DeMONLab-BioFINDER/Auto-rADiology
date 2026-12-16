@@ -42,8 +42,9 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from statsmodels.stats.multitest import multipletests
 
-from analysis.common.plot_utils import external_name, add_subgroup_columns, find_demo_csv, resolve_path
-from analysis.common.paths import PROJ, REPO
+from analysis.common.paths import find_demo_csv, resolve_path, PROJ, REPO
+from analysis.common.style import external_name
+from analysis.common.subgroups import add_subgroup_columns
 
 CLIP = 1e-4
 SPLINE = "cr(MetaTemporal, df=3)"

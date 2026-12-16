@@ -63,20 +63,12 @@ import statsmodels.formula.api as smf
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 from scipy import stats
 
-from analysis.common.plot_utils import (
-    CUSTOM_PALETTE,
-    LABEL_SIZE,
-    LEGEND_SIZE,
-    TICK_SIZE,
-    TITLE_SIZE,
-    add_subgroup_columns,
-    fdr_bh,
-    find_demo_csv,
-    finalize_figure,
-    resolve_path,
-    resolve_predictions_csv,
-    save_figure,
+from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv
+from analysis.common.stats import fdr_bh
+from analysis.common.style import (
+    CUSTOM_PALETTE, LABEL_SIZE, LEGEND_SIZE, TICK_SIZE, TITLE_SIZE, finalize_figure, save_figure,
 )
+from analysis.common.subgroups import add_subgroup_columns
 
 # Every prespecified subgroup variable (analyze_subgroup_performance_visual_read.py: diagnosis, sex, APOE e4,
 # amyloid, age, site), retested at the same tau level for both kinds of disagreement - not only the ones that came

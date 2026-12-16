@@ -29,8 +29,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, cohen_kappa_score, roc_auc_score, roc_curve
 
-from analysis.common.plot_utils import external_name, bootstrap_auc_ci, find_demo_csv, resolve_path, wilson_interval
-from analysis.common.paths import PROJ, REPO
+from analysis.common.paths import find_demo_csv, resolve_path, PROJ, REPO
+from analysis.common.stats import bootstrap_auc_ci, wilson_interval
+from analysis.common.style import external_name
 
 SUVR_COL = "MetaTemporal"
 SET_COLOURS = {"test": "#1f4e79", "avid": "#c0504d"}

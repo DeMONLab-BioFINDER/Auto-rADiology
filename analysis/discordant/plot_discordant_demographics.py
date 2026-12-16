@@ -38,15 +38,9 @@ from analysis.discordant.list_discordant_cases import (
     find_dataset_demo_csv,
     find_zeroshot_results_csv,
 )
-from analysis.common.plot_utils import (
-    external_figures_dir,
-    confusion_display_label,
-    find_demo_csv,
-    make_discordant_demographics_table,
-    make_discordant_percentile_panel,
-    resolve_existing_path,
-    resolve_path,
-)
+from analysis.common.panels import make_discordant_demographics_table, make_discordant_percentile_panel
+from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path
+from analysis.common.style import confusion_display_label
 
 CONTINUOUS_COLS = [("age", "Age"), ("CDR_SB", "CDR-SB")]
 CATEGORICAL_COLS = [

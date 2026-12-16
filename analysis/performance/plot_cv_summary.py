@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
-from analysis.common.plot_utils import CUSTOM_PALETTE, SEABORN_COLORS, TITLE_SIZE, save_figure, style_axes
+from analysis.common.style import CUSTOM_PALETTE, SEABORN_COLORS, TITLE_SIZE, save_figure, style_axes
 
 REGRESSION_METRICS = [("mae", "MAE"), ("rmse", "RMSE"), ("r2", "R2")]
 CLASSIFICATION_METRICS = [("auc", "AUC"), ("acc", "Accuracy")]

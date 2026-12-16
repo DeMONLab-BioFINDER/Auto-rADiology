@@ -57,7 +57,9 @@ from nilearn import image
 from sklearn.metrics import roc_auc_score
 from statsmodels.stats.multitest import multipletests
 
-from analysis.common.plot_utils import CONFUSION_CATEGORY_PALETTE, add_subgroup_columns, external_name, find_demo_csv, resolve_path
+from analysis.common.paths import find_demo_csv, resolve_path
+from analysis.common.style import CONFUSION_CATEGORY_PALETTE, external_name
+from analysis.common.subgroups import add_subgroup_columns
 from analysis.performance.regress_model_output_visual_read import CLIP, find_ext_demo
 from analysis.voxelwise.voxelwise_visual_read import suvr_images
 

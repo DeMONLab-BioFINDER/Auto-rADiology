@@ -17,7 +17,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from analysis.common import plot_utils as mod
+from analysis.common.stats import fdr_bh
+from analysis.common.subgroups import combine_dx_groups
 from analysis.common.paths import PROJ, REPO
 
 
@@ -101,7 +102,7 @@ def load_demo_table(path: Path) -> pd.DataFrame:
 def normalize_demo_columns(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     if "dx" in out.columns and "dx_grouped" not in out.columns:
-        out["dx_grouped"] = mod.combine_dx_groups(out["dx"])
+        out["dx_grouped"] = combine_dx_groups(out["dx"])
     if "sex" in out.columns and "gender" not in out.columns:
         out["gender"] = out["sex"]
     if "gender" in out.columns:
@@ -136,7 +137,7 @@ def get_target_frame(df_preds: pd.DataFrame, df_demo: pd.DataFrame, target: str)
 
     merged = normalize_demo_columns(merged)
     if "dx" in merged.columns and "dx_grouped" not in merged.columns:
-        merged["dx_grouped"] = mod.combine_dx_groups(merged["dx"])
+        merged["dx_grouped"] = combine_dx_groups(merged["dx"])
     return merged
 
 
@@ -155,7 +156,7 @@ def prepare_group_series(df: pd.DataFrame, group_col: str) -> pd.Series:
     if group_col == "age":
         return make_age_bins(df["age"])
     if group_col == "dx_grouped" and "dx_grouped" not in df.columns and "dx" in df.columns:
-        return mod.combine_dx_groups(df["dx"])
+        return combine_dx_groups(df["dx"])
     if group_col not in df.columns:
         return pd.Series(dtype="string")
     return df[group_col].astype("string").fillna("NA")
@@ -383,7 +384,7 @@ def add_fdr_columns(df: pd.DataFrame, group_keys: list[str]) -> pd.DataFrame:
         pvals = pd.to_numeric(out.loc[idx, "p_value"], errors="coerce")
         if pvals.notna().sum() == 0:
             continue
-        adjusted = mod.fdr_bh(pvals)
+        adjusted = fdr_bh(pvals)
         out.loc[idx, "p_value_fdr_bh"] = adjusted
         out.loc[idx, "significant_fdr_0_05"] = adjusted < 0.05
 

@@ -6,7 +6,7 @@ uptake isolated to mesial temporal, anterolateral temporal and/or frontal is neg
 it a posterior positive stays positive. So among scans whose posterior regions are NOT elevated, a
 model following the rule should not call more of them positive when mesial or frontal uptake is high.
 
-"Elevated" = CenTauRz > 2 for the region (FTP SUVR cut-offs from Villemagne 2023, plot_utils):
+"Elevated" = CenTauRz > 2 for the region (FTP SUVR cut-offs from Villemagne 2023, common/centaur.py):
 posterior = MetaTemporal or TemporoParietal; excluded = MesialTemporal, Frontal. Bilateral ROI means,
 so a focal posterior spot can hide in a "not elevated" scan - which is why the readers' own calls are
 shown next to the model's: the readers are the reference for how often that happens. A model that uses
@@ -43,8 +43,8 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from analysis.common.plot_utils import CENTAUR_FTP_CTRZ2_SUVR, find_demo_csv, resolve_path
-from analysis.common.paths import PROJ, REPO
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
+from analysis.common.paths import find_demo_csv, resolve_path, PROJ, REPO
 
 POSTERIOR = ["MetaTemporal", "TemporoParietal"]
 EXCLUDED = ["MesialTemporal", "Frontal"]

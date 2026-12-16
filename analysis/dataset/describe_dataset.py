@@ -32,19 +32,10 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from analysis.common.plot_utils import (
-    CUSTOM_PALETTE,
-    LABEL_SIZE,
-    TICK_SIZE,
-    TITLE_SIZE,
-    combine_dx_groups,
-    find_demo_csv,
-    finalize_figure,
-    resolve_path,
-    save_figure,
-    wilson_interval,
-)
-from analysis.common.paths import PROJ
+from analysis.common.paths import find_demo_csv, resolve_path, PROJ
+from analysis.common.stats import wilson_interval
+from analysis.common.style import CUSTOM_PALETTE, LABEL_SIZE, TICK_SIZE, TITLE_SIZE, finalize_figure, save_figure
+from analysis.common.subgroups import combine_dx_groups
 
 AGE_BANDS = [-np.inf, 65, 75, 85, np.inf]
 AGE_LABELS = ["<65", "65–74", "75–84", "≥85"]

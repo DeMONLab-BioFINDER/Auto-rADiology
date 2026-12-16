@@ -65,23 +65,14 @@ import statsmodels.api as sm
 from scipy import stats
 from sklearn.metrics import roc_auc_score, roc_curve
 
-from analysis.common.plot_utils import (
-    CENTAUR_FTP_CTRZ2_SUVR,
-    CUSTOM_PALETTE,
-    LABEL_SIZE,
-    LEGEND_SIZE,
-    TICK_SIZE,
-    TITLE_SIZE,
-    combine_dx_groups,
-    confusion_display_label,
-    find_demo_csv,
-    finalize_figure,
-    pretty_region_name,
-    resolve_path,
-    resolve_predictions_csv,
-    save_figure,
-    wilson_interval,
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
+from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv
+from analysis.common.stats import wilson_interval
+from analysis.common.style import (
+    CUSTOM_PALETTE, LABEL_SIZE, LEGEND_SIZE, TICK_SIZE, TITLE_SIZE, confusion_display_label, finalize_figure,
+    pretty_region_name, save_figure,
 )
+from analysis.common.subgroups import combine_dx_groups
 
 REGIONS = ["MetaTemporal", "MesialTemporal", "TemporoParietal", "Frontal", "Universal"]
 FIGURE_REGION = "MetaTemporal"

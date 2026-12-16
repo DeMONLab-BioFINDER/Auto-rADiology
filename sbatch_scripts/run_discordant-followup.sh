@@ -57,7 +57,7 @@ step() {  # step "<name>" cmd args...
 echo "Run: $RUN | test + $EXT" | tee "$LOG"
 
 # set: label | demo csv | votes csv | predictions dataset name | confidence/figures folder | asymmetry folder | occlusion folder
-# external-set figures live in validation/figures_<ext> (plot_utils.external_figures_dir); older runs had them in
+# external-set figures live in validation/figures_<ext> (analysis/common/paths.py, external_figures_dir); older runs had them in
 # validation/figures: rename that folder once so old and new outputs end up together
 EXT_FIG="$RUN/validation/figures_$ext"
 if [[ ! -d "$EXT_FIG" && -d "$RUN/validation/figures" ]]; then

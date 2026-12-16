@@ -67,22 +67,14 @@ import pandas as pd
 from scipy import stats
 
 from analysis.discordant.list_discordant_cases import find_dataset_demo_csv
-from analysis.common.plot_utils import set_figure_set, with_set
-from analysis.common.plot_utils import (
-    CENTAUR_FTP_CTRZ2_SUVR,
-    CUSTOM_PALETTE,
-    LABEL_SIZE,
-    TICK_SIZE,
-    TITLE_SIZE,
-    combine_dx_groups,
-    confusion_display_label,
-    find_demo_csv,
-    finalize_figure,
-    resolve_path,
-    resolve_predictions_csv,
-    save_figure,
-    wilson_interval,
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
+from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv
+from analysis.common.stats import wilson_interval
+from analysis.common.style import (
+    set_figure_set, with_set, CUSTOM_PALETTE, LABEL_SIZE, TICK_SIZE, TITLE_SIZE, confusion_display_label,
+    finalize_figure, save_figure,
 )
+from analysis.common.subgroups import combine_dx_groups
 
 PRIMARY = {"confident": (0.1, 0.9), "uncertain": (0.3, 0.7)}
 FALLBACK = {"confident": (0.2, 0.8), "uncertain": (0.2, 0.8)}

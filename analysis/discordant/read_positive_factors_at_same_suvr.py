@@ -32,8 +32,10 @@ from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 from scipy import stats
 
 from analysis.discordant.analyze_errors_at_same_suvr import fit, stratum
-from analysis.common.plot_utils import (CUSTOM_PALETTE, add_subgroup_columns, fdr_bh, find_demo_csv, resolve_path,
-                        resolve_predictions_csv, set_figure_set, with_set)
+from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv
+from analysis.common.stats import fdr_bh
+from analysis.common.style import CUSTOM_PALETTE, set_figure_set, with_set
+from analysis.common.subgroups import add_subgroup_columns
 
 # (column made by stratum() or below, row label: the group the odds ratio is for)
 FACTORS = [("amy", "Amyloid positive (vs negative)"),
