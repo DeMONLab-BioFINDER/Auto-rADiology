@@ -8,7 +8,7 @@
 # Each array task takes every N-th scan (N = array size) and writes into its own folder
 #   <best_model_folder>/validation/visualization/occlusion_all_<DATASET_>logit_median_brain_mask4_ov0.5_chunk<k>
 # (parallel jobs never share a summary.csv). When all tasks are done, combine them with
-#   python results_plotting/merge_occlusion_chunks.py <that folder without _chunk<k>>
+#   python analysis/occlusion/merge_occlusion_chunks.py <that folder without _chunk<k>>
 # Scans already in the combined folder or in the task's chunk folder are skipped, so a task that ran out of
 # time can simply be resubmitted with the same command (only the missing scans run).
 #

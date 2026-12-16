@@ -40,7 +40,7 @@ rule occlusion_group_maps:
     resources:
         runtime=60,
     shell:
-        "python results_plotting/merge_occlusion_chunks.py {params.base}; "
-        f"python results_plotting/occlusion_group_maps.py {{params.base}} --centaur_dir {DATA}/masks "
+        "python analysis/occlusion/merge_occlusion_chunks.py {params.base}; "
+        f"python analysis/occlusion/occlusion_group_maps.py {{params.base}} --centaur_dir {DATA}/masks "
         f"--atlas_dir {ATLAS} --regions {config['fda_regions']} "
         "--label {wildcards.set}"

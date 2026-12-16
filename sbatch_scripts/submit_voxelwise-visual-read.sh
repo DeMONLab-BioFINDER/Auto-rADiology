@@ -2,7 +2,7 @@
 # SLURM batch job script for Berzelius HOPPER - submit from a berzelius-hopper login node.
 # Reads only (no training, no GPU work): voxelwise average Read + scan, average Read - scan and their
 # difference, on the MNI model's inputs (all scans with a visual read), as slices and on the cortical
-# surface. See results_plotting/voxelwise_visual_read.py. Needs nilearn in ai-pet.
+# surface. See analysis/voxelwise/voxelwise_visual_read.py. Needs nilearn in ai-pet.
 # Without a mask: on the MNI model's inputs (0-1 per scan, what the model sees).
 # With a reference mask: SUVR from the original MNI images (shared tau_T1MNI pkls), each scan divided by its
 # mean in the mask. Karagianni 2026 / CenTauR use the inferior cerebellar grey matter: voi_CerebGry_tau_2mm.nii.
@@ -34,12 +34,12 @@ elif [[ ! -d "sbatch_scripts" ]]; then
 fi
 
 if [[ -n "$2" ]]; then
-  python results_plotting/voxelwise_visual_read.py \
+  python analysis/voxelwise/voxelwise_visual_read.py \
     --pkl_dir /proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI \
     --ref_mask "$2" \
     --smooth_fwhm "${1:-0}"
 else
-  python results_plotting/voxelwise_visual_read.py \
+  python analysis/voxelwise/voxelwise_visual_read.py \
     --input_path /proj/berzelius-2024-156/users/x_nadpi/data \
     --data_type tau_T1MNI_pts \
     --smooth_fwhm "${1:-0}"

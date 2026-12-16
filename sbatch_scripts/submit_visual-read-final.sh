@@ -113,7 +113,7 @@ python ./run.py \
 RUN_STATUS=${PIPESTATUS[0]}
 
 # Figures are a separate, non-fatal step: a plotting bug shouldn't mark this (expensive,
-# GPU) training job as failed. See results_plotting/plot_visual_read_results.py
+# GPU) training job as failed. See analysis/performance/plot_visual_read_results.py
 # (not plot_heldout_test_results.py - that one's regional-SUVR-only: scatter/Bland-Altman
 # panels don't apply to a binary classifier).
 RUN_DIR=$(grep -m1 '^Output directory created at: ' "$RUN_LOG" | sed 's/^Output directory created at: //')
@@ -125,7 +125,7 @@ elif [[ -z "$RUN_DIR" ]]; then
   echo "WARNING: could not determine run output directory; skipping figure generation."
 else
   echo "Generating figures for $RUN_DIR ..."
-  python results_plotting/plot_visual_read_results.py "$RUN_DIR" --dataset "$DATASET" \
+  python analysis/performance/plot_visual_read_results.py "$RUN_DIR" --dataset "$DATASET" \
     || echo "WARNING: figure generation failed (training results are unaffected)."
 fi
 

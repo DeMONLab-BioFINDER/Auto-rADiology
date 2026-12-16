@@ -1,7 +1,7 @@
 #!/bin/bash
 # SLURM batch job script for Berzelius - submit from a login node.
 #
-# Voxelwise maps of discordant scans (results_plotting/voxelwise_stats_visual_read.py) for one final MNI
+# Voxelwise maps of discordant scans (analysis/voxelwise/voxelwise_stats_visual_read.py) for one final MNI
 # visual-read model, on the held-out test set and each external set, one after the other (never pooled).
 # Default (the extra analyses):
 #   read_neg_above_cutoff      Read - scans: meta temporal SUVR above vs below the CenTauRz cut point (Read - / SUVR +)
@@ -34,7 +34,7 @@ mamba activate ai-pet
 set -eo pipefail
 
 if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-[[ -d results_plotting ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
+[[ -d analysis ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
 
 RUN_ARG="$1"
 [[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch submit_voxelwise-discordant.sh <final_run_folder>"; exit 1; }
@@ -58,11 +58,11 @@ COMMON=(--pkl_dir "$PKL_DIR" --ref_mask "$DATA/masks/voi_CerebGry_tau_2mm.nii"
 echo "Run: $RUN | test + $EXTS | $N_PERM permutations on $N_JOBS CPUs"
 
 echo -e "\n================ test ================"
-python results_plotting/voxelwise_stats_visual_read.py "$RUN" --set test "${COMMON[@]}" \
+python analysis/voxelwise/voxelwise_stats_visual_read.py "$RUN" --set test "${COMMON[@]}" \
   --out_dir "$RUN/figures/voxelwise_discordant${TAG}_test"
 for EXT in $EXTS; do
   label=$(echo "${EXT%_unseen}" | tr '[:upper:]' '[:lower:]')
   echo -e "\n================ $EXT ================"
-  python results_plotting/voxelwise_stats_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
+  python analysis/voxelwise/voxelwise_stats_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
     --ext_demo_csv "$DATA/demo_$EXT.csv" "${COMMON[@]}" --out_dir "$RUN/figures/voxelwise_discordant${TAG}_$label"
 done

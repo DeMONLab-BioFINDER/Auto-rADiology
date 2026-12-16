@@ -1,7 +1,7 @@
 #!/bin/bash
 # SLURM batch job script for Berzelius HOPPER (CPU partition, no GPU) - submit from a login node.
 #
-# Case viewers (results_plotting/make_case_viewer.py) for every discordant scan of one final MNI model, test and
+# Case viewers (analysis/viewers/make_case_viewer.py) for every discordant scan of one final MNI model, test and
 # AVID, then the case review page (make_case_review.py) linking to them. Everything stays on Berzelius: open
 # <run>/validation/visualization/case_review.html in Firefox inside ThinLinc. Reading the original images from the
 # pkls is the slow part (several minutes per set).
@@ -26,7 +26,7 @@ mamba activate ai-pet
 set -eo pipefail
 
 if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-[[ -d results_plotting ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
+[[ -d analysis ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
 
 RUN_ARG="$1"
 [[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch submit_case-viewers.sh <final_run_folder>"; exit 1; }
@@ -51,26 +51,26 @@ if [[ -n "$SPLIT" ]]; then
   VOTES_OUT="$(cd .. && pwd)/results/reader_votes"
   RUN_NAME=$(basename "$RUN")
   echo "================ reader votes (split list) ================"
-  python results_plotting/analyze_reader_votes.py "$RUN" --votes "$DATA/IDs_reads.csv" --dataset Gothenburg \
+  python analysis/discordant/analyze_reader_votes.py "$RUN" --votes "$DATA/IDs_reads.csv" --dataset Gothenburg \
     --demo_csv "$DATA/demo.csv" --out_dir "$VOTES_OUT"
-  python results_plotting/analyze_reader_votes.py "$RUN" --votes "$DATA/AVIDIDs_reads.csv" --dataset AVID_unseen \
+  python analysis/discordant/analyze_reader_votes.py "$RUN" --votes "$DATA/AVIDIDs_reads.csv" --dataset AVID_unseen \
     --demo_csv "$DATA/demo_AVID_unseen.csv" --out_dir "$VOTES_OUT"
   CT="$VOTES_OUT/${RUN_NAME}_Gothenburg/7_split_vote_cases.csv"
   CA="$VOTES_OUT/${RUN_NAME}_AVID_unseen/7_split_vote_cases.csv"
   echo "================ split viewers ================"
-  [[ -n "$(ids "$CT")" ]] && python results_plotting/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$V/viewers_split_test"
-  [[ -n "$(ids "$CA")" ]] && python results_plotting/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$V/viewers_split_avid"
-  python results_plotting/make_case_review.py --cases "test=$CT" "AVID=$CA" \
+  [[ -n "$(ids "$CT")" ]] && python analysis/viewers/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$V/viewers_split_test"
+  [[ -n "$(ids "$CA")" ]] && python analysis/viewers/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$V/viewers_split_avid"
+  python analysis/viewers/make_case_review.py --cases "test=$CT" "AVID=$CA" \
     --viewers "test=$V/viewers_split_test" "AVID=$V/viewers_split_avid" \
     ${ANSWERS:+--answers "$ANSWERS"} --out "$V/split_review.html"
   exit 0
 fi
 
 echo "================ test viewers ================"
-python results_plotting/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$V/viewers_discordant_test"
+python analysis/viewers/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$V/viewers_discordant_test"
 echo "================ AVID viewers ================"
-python results_plotting/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$V/viewers_discordant_avid"
+python analysis/viewers/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$V/viewers_discordant_avid"
 echo "================ review page ================"
-python results_plotting/make_case_review.py --cases "test=$CT" "AVID=$CA" \
+python analysis/viewers/make_case_review.py --cases "test=$CT" "AVID=$CA" \
   --viewers "test=$V/viewers_discordant_test" "AVID=$V/viewers_discordant_avid" \
   ${ANSWERS:+--answers "$ANSWERS"} --out "$V/case_review.html"

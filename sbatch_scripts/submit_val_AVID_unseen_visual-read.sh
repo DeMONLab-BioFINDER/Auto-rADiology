@@ -70,7 +70,7 @@ python "./run_val.py" \
 RUN_STATUS=${PIPESTATUS[0]}
 
 # Figures are a separate, non-fatal step: a plotting bug shouldn't mark this (expensive,
-# GPU) validation job as failed. See results_plotting/plot_visual_read_results.py (not
+# GPU) validation job as failed. See analysis/performance/plot_visual_read_results.py (not
 # plot_unseen_validation_results.py - that one's regional-SUVR-only: scatter/Bland-Altman
 # panels don't apply to a binary classifier).
 # For run_val.py, "Output directory created at:" is <best_model_folder>/validation - exactly
@@ -87,7 +87,7 @@ else
   # RUN_DIR is the absolute <run>/validation; the plot script wants the run folder itself
   # (a bare folder name would be looked up relative to the repo, not results/).
   echo "Generating figures for $(dirname "$RUN_DIR") (dataset $DATASET) ..."
-  python results_plotting/plot_visual_read_results.py "$(dirname "$RUN_DIR")" --dataset "$DATASET" \
+  python analysis/performance/plot_visual_read_results.py "$(dirname "$RUN_DIR")" --dataset "$DATASET" \
     || echo "WARNING: figure generation failed (validation results are unaffected)."
 fi
 

@@ -57,19 +57,19 @@ def run_pipeline(root):
     log = run_python(code, "run.py", *train_args(data), "--run_kfold_cv", "--n_splits", "5", "--es_patience", "15",
                      "--es_min_delta", "0.001", "--no-lr_scheduler", "--epochs", CV_EPOCHS, "--run_name", f"{name}-cv5")
     median_epoch = int(re.search(r"Median best_epoch across folds: (\d+)", log).group(1))
-    run_python(code, "results_plotting/plot_cv_summary.py", cv_run)
+    run_python(code, "analysis/performance/plot_cv_summary.py", cv_run)
 
     # rule final_model
     run_python(code, "run.py", *train_args(data), "--epochs", max(median_epoch, MIN_FINAL_EPOCHS),
                "--run_name", f"{name}-final")
-    run_python(code, "results_plotting/plot_visual_read_results.py", run, "--dataset", "Gothenburg")
+    run_python(code, "analysis/performance/plot_visual_read_results.py", run, "--dataset", "Gothenburg")
 
     # rule evaluate_external, for each external set
     for ext in EXTERNALS:
         run_python(code, "run_val.py", "--dataset", ext, "--best_model_folder", run, "--model", "CNN3D",
                    "--data_type", DATA_TYPE, "--input_path", data, "--targets", "visual_read", "--cls_loss", "softmax",
                    "--few_shot", "0", "--model_kwargs", FAKE_MODEL, "--num_workers", "0")
-        run_python(code, "results_plotting/plot_visual_read_results.py", run, "--dataset", ext)
+        run_python(code, "analysis/performance/plot_visual_read_results.py", run, "--dataset", ext)
 
     sets = ["test"] + EXTERNALS
     demo_pool, masks, atlas, pkl = data / f"demo_no{EXCLUDE}.csv", data / "masks", data / "atlases" / ATLAS_NAME, data / "pkl"
@@ -82,18 +82,18 @@ def run_pipeline(root):
                           "POOL": "attention", "DATA_TYPE": DATA_TYPE, "DATASET": "Gothenburg" if s == "test" else s,
                           "INPUT_PATH": str(data), "MODEL_KWARGS": FAKE_MODEL})
         occ = occlusion_dir(run, s)
-        run_python(code, "results_plotting/merge_occlusion_chunks.py", occ)
+        run_python(code, "analysis/occlusion/merge_occlusion_chunks.py", occ)
         mni = to_mni_grid(occ, occ.with_name(occ.name + "_mni"))   # see the docstring
         occ.rename(occ.with_name(occ.name + "_small"))
         mni.rename(occ)
-        run_python(code, "results_plotting/occlusion_group_maps.py", occ, "--centaur_dir", masks, "--atlas_dir", atlas,
+        run_python(code, "analysis/occlusion/occlusion_group_maps.py", occ, "--centaur_dir", masks, "--atlas_dir", atlas,
                    "--regions", masks / "fda_regions_MNI152NLin2009cAsym.nii.gz", "--label", s, "--n_perm", N_PERM)
 
     # rule voxelwise_stats, for each set
     for s in sets:
         set_args = ["--set", "test"] if s == "test" else \
             ["--set", "avid", "--ext_dataset", s, "--ext_demo_csv", data / f"demo_{s}.csv"]
-        run_python(code, "results_plotting/voxelwise_stats_visual_read.py", run, *set_args, "--demo_csv", demo_pool,
+        run_python(code, "analysis/voxelwise/voxelwise_stats_visual_read.py", run, *set_args, "--demo_csv", demo_pool,
                    "--pkl_dir", pkl, "--ref_mask", masks / "voi_CerebGry_tau_2mm.nii", "--atlas_dir", atlas,
                    "--n_perm", N_PERM, "--n_jobs", "1", "--out_dir", run / "figures" / f"voxelwise_stats_{label(s)}")
 
@@ -127,13 +127,13 @@ def run_suvr_model(code, data):
     run_python(code, "run.py", *suvr, "--run_kfold_cv", "--n_splits", "5", "--es_patience", "15", "--es_min_delta",
                "0.001", "--epochs", CV_EPOCHS, "--run_name", "suvr-mse-cv5")
     cv_run, run = Path(data).parent / "results" / "suvr-mse-cv5", Path(data).parent / "results" / "suvr-mse-final"
-    run_python(code, "results_plotting/plot_cv_summary.py", cv_run)
+    run_python(code, "analysis/performance/plot_cv_summary.py", cv_run)
     run_python(code, "run.py", *suvr, "--epochs", MIN_FINAL_EPOCHS, "--run_name", run.name)
-    run_python(code, "results_plotting/plot_heldout_test_results.py", run, "--dataset", "Gothenburg")
+    run_python(code, "analysis/suvr_model/plot_heldout_test_results.py", run, "--dataset", "Gothenburg")
     run_python(code, "run_val.py", "--dataset", "AVID_unseen", "--best_model_folder", run, "--model", "CNN3D",
                "--data_type", DATA_TYPE, "--input_path", data, "--targets", SUVR_TARGETS, "--few_shot", "0",
                "--model_kwargs", FAKE_MODEL, "--num_workers", "0")
-    run_python(code, "results_plotting/plot_unseen_validation_results.py", "--final_run_dir",
+    run_python(code, "analysis/suvr_model/plot_unseen_validation_results.py", "--final_run_dir",
                run / "validation")   # the folder run_val.py prints as its output directory
 
 

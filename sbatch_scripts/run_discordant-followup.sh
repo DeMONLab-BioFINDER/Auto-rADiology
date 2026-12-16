@@ -34,7 +34,7 @@ mamba activate ai-pet 2>/dev/null || true
 set -o pipefail
 
 if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-[[ -d results_plotting ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
+[[ -d analysis ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
 RUN_ARG="$1"
 [[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch run_discordant-followup.sh <final run folder>"; exit 1; }
 if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results/$RUN_ARG"; fi
@@ -71,35 +71,35 @@ SETS=(
 
 # ---- 0. relabelled replots (same data, read-based wording)
 EXT_DEMO="$DATA/demo_${EXT}.csv"
-step "0 performance summary (test + $EXT)" python results_plotting/performance_summary_visual_read.py "$RUN" \
+step "0 performance summary (test + $EXT)" python analysis/performance/performance_summary_visual_read.py "$RUN" \
   --sets test avid --demo_csv "$DATA/demo.csv" --ext_dataset "$EXT" --ext_demo_csv "$EXT_DEMO"
-step "0 Figure 1 test" python results_plotting/ohbm_figure1.py "$RUN" --demo_csv "$DATA/demo.csv"
-step "0 regressions (test + $EXT)" python results_plotting/regress_model_output_visual_read.py "$RUN" \
+step "0 Figure 1 test" python analysis/ohbm2027/ohbm_figure1.py "$RUN" --demo_csv "$DATA/demo.csv"
+step "0 regressions (test + $EXT)" python analysis/performance/regress_model_output_visual_read.py "$RUN" \
   --sets test avid --demo_csv "$DATA/demo.csv" --ext_dataset "$EXT" --ext_demo_csv "$EXT_DEMO"
-step "0 Figure 1 $EXT" python results_plotting/ohbm_figure1.py "$RUN" --sets avid --ext_dataset "$EXT" --ext_demo_csv "$EXT_DEMO"
-step "0 visual-read plots test" python results_plotting/plot_visual_read_results.py "$RUN" --dataset Gothenburg --demo_csv "$DATA/demo.csv"
+step "0 Figure 1 $EXT" python analysis/ohbm2027/ohbm_figure1.py "$RUN" --sets avid --ext_dataset "$EXT" --ext_demo_csv "$EXT_DEMO"
+step "0 visual-read plots test" python analysis/performance/plot_visual_read_results.py "$RUN" --dataset Gothenburg --demo_csv "$DATA/demo.csv"
 T0=(--dataset Gothenburg --demo_csv "$DATA/demo.csv")
 A0=(--dataset "$EXT" --demo_csv "$EXT_DEMO")
 PKL_DIR="${PKL_DIR:-/proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI}"
-step "0 subgroups test" python results_plotting/analyze_subgroup_performance_visual_read.py "$RUN" "${T0[@]}"
-step "0 confidence test" python results_plotting/analyze_model_confidence_visual_read.py "$RUN" "${T0[@]}"
-step "0 discordant findings test" python results_plotting/plot_discordant_findings.py "$RUN" "${T0[@]}"
-step "0 patient characteristics test" python results_plotting/read_positive_factors_at_same_suvr.py "$RUN" "${T0[@]}"
-step "0 regional SUVR test" python results_plotting/regional_suvr_by_group.py "$RUN" "${T0[@]}"
-step "0 asymmetry test" python results_plotting/asymmetry_visual_read.py "$RUN" --set test --pkl_dir "$PKL_DIR" \
+step "0 subgroups test" python analysis/performance/analyze_subgroup_performance_visual_read.py "$RUN" "${T0[@]}"
+step "0 confidence test" python analysis/confidence/analyze_model_confidence_visual_read.py "$RUN" "${T0[@]}"
+step "0 discordant findings test" python analysis/discordant/plot_discordant_findings.py "$RUN" "${T0[@]}"
+step "0 patient characteristics test" python analysis/discordant/read_positive_factors_at_same_suvr.py "$RUN" "${T0[@]}"
+step "0 regional SUVR test" python analysis/discordant/regional_suvr_by_group.py "$RUN" "${T0[@]}"
+step "0 asymmetry test" python analysis/discordant/asymmetry_visual_read.py "$RUN" --set test --pkl_dir "$PKL_DIR" \
   --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" --demo_csv "$DATA/demo.csv"
-step "0 asymmetry $EXT" python results_plotting/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
+step "0 asymmetry $EXT" python analysis/discordant/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
   --ext_demo_csv "$EXT_DEMO" --pkl_dir "$PKL_DIR" --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" \
   --out_dir "$RUN/figures/asymmetry_$ext"
 # the per-dataset scripts write the external set's figures to validation/figures_<ext> themselves
-step "0 visual-read plots $EXT" python results_plotting/plot_visual_read_results.py "$RUN" "${A0[@]}"
-step "0 subgroups $EXT" python results_plotting/analyze_subgroup_performance_visual_read.py "$RUN" "${A0[@]}"
-step "0 confidence $EXT" python results_plotting/analyze_model_confidence_visual_read.py "$RUN" "${A0[@]}"
-step "0 discordant findings $EXT" python results_plotting/plot_discordant_findings.py "$RUN" "${A0[@]}"
-step "0 patient characteristics $EXT" python results_plotting/read_positive_factors_at_same_suvr.py "$RUN" "${A0[@]}"
-step "0 regional SUVR $EXT" python results_plotting/regional_suvr_by_group.py "$RUN" "${A0[@]}"
+step "0 visual-read plots $EXT" python analysis/performance/plot_visual_read_results.py "$RUN" "${A0[@]}"
+step "0 subgroups $EXT" python analysis/performance/analyze_subgroup_performance_visual_read.py "$RUN" "${A0[@]}"
+step "0 confidence $EXT" python analysis/confidence/analyze_model_confidence_visual_read.py "$RUN" "${A0[@]}"
+step "0 discordant findings $EXT" python analysis/discordant/plot_discordant_findings.py "$RUN" "${A0[@]}"
+step "0 patient characteristics $EXT" python analysis/discordant/read_positive_factors_at_same_suvr.py "$RUN" "${A0[@]}"
+step "0 regional SUVR $EXT" python analysis/discordant/regional_suvr_by_group.py "$RUN" "${A0[@]}"
 # regional SUVR, test and the external set side by side (the slide version)
-step "0 regional SUVR test + $EXT (one figure)" python results_plotting/regional_suvr_by_group.py \
+step "0 regional SUVR test + $EXT (one figure)" python analysis/discordant/regional_suvr_by_group.py \
   --plot_from "Held-out test=$RUN/figures/regional_suvr_by_group_data.csv" "${EXT%_unseen}=$EXT_FIG/regional_suvr_by_group_data.csv" \
   --out "$RUN/figures/regional_suvr_by_group_sets.png" --title "" --no_dots --no_note --ymax 2.6
 
@@ -108,21 +108,21 @@ for S in "${SETS[@]}"; do
   name="Held-out test"; [[ "$label" != test ]] && name="$EXT"
   votes_out="$PROJ_RESULTS/reader_votes/${RUN_NAME}_${dataset}"
 
-  [[ -f "$votes" ]] && step "1 reader votes $label" python results_plotting/analyze_reader_votes.py "$RUN" \
+  [[ -f "$votes" ]] && step "1 reader votes $label" python analysis/discordant/analyze_reader_votes.py "$RUN" \
     --votes "$votes" --dataset "$dataset" --demo_csv "$demo" --out_dir "$PROJ_RESULTS/reader_votes"
   if [[ -f "$occ/summary.csv" ]]; then
-    step "2 occlusion group maps $label" python results_plotting/occlusion_group_maps.py "$occ" --centaur_dir "$MASKS" \
+    step "2 occlusion group maps $label" python analysis/occlusion/occlusion_group_maps.py "$occ" --centaur_dir "$MASKS" \
       --atlas_dir "$DATA/atlases/lotter2025_mni_freesurfer" --label "$name"
   else
     echo "No merged occlusion folder $occ - step 2 skipped for $label" | tee -a "$LOG"; FAILED+=("occlusion $label")
   fi
-  step "4 summary table $label" python results_plotting/discordant_summary_table.py --figures "$fig" \
+  step "4 summary table $label" python analysis/discordant/discordant_summary_table.py --figures "$fig" \
     --asymmetry_tests "$asym/asymmetry_tests.csv" --votes_dir "$votes_out" --label "$name"
   OCC_ARG=(); [[ -f "$occ/group_maps/centaur_shares_per_scan.csv" ]] && OCC_ARG=(--occlusion "$occ/group_maps/centaur_shares_per_scan.csv")
-  step "5 by confidence $label" python results_plotting/discordant_by_confidence.py \
+  step "5 by confidence $label" python analysis/discordant/discordant_by_confidence.py \
     --confidence "$fig/visual_read_confidence_groups.csv" --demo_csv "$demo" --votes "$votes" \
     --asymmetry "$asym/asymmetry_per_scan.csv" "${OCC_ARG[@]}" --label "$name" --out_dir "$fig/discordant_by_confidence"
-  step "6 amyloid-negative Read + $label" python results_plotting/amyloid_negative_read_positive.py \
+  step "6 amyloid-negative Read + $label" python analysis/discordant/amyloid_negative_read_positive.py \
     --confidence "$fig/visual_read_confidence_groups.csv" --demo_csv "$demo" --votes "$votes" \
     --asymmetry "$asym/asymmetry_per_scan.csv" "${OCC_ARG[@]}" --label "$name" --out_dir "$fig/amyloid_negative_read_positive"
 done

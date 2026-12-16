@@ -1,7 +1,7 @@
 #!/bin/bash
 # SLURM batch job script for Berzelius HOPPER (CPU partition, no GPU) - submit from a login node.
 #
-# Left-right asymmetry (results_plotting/asymmetry_visual_read.py) in every CenTauR region: meta-temporal,
+# Left-right asymmetry (analysis/discordant/asymmetry_visual_read.py) in every CenTauR region: meta-temporal,
 # temporoparietal, Universal, mesial temporal and frontal, for the held-out test set and AVID separately.
 # Writes to new folders (asymmetry_allregions_test / _avid) so the earlier two-region results stay as they are;
 # the meta-temporal and temporoparietal rows are the same numbers as before. Reading the images is the slow part.
@@ -23,7 +23,7 @@ mamba activate ai-pet
 set -eo pipefail
 
 if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-[[ -d results_plotting ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
+[[ -d analysis ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
 
 RUN_ARG="$1"
 [[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch submit_asymmetry-all-regions.sh <final_run_folder>"; exit 1; }
@@ -41,9 +41,9 @@ done
 COMMON=(--pkl_dir "$PKL_DIR" --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS")
 
 echo "================ asymmetry test ================"
-python results_plotting/asymmetry_visual_read.py "$RUN" --set test --demo_csv "$DATA/demo.csv" "${COMMON[@]}" \
+python analysis/discordant/asymmetry_visual_read.py "$RUN" --set test --demo_csv "$DATA/demo.csv" "${COMMON[@]}" \
   --out_dir "$RUN/figures/asymmetry_allregions_test"
 echo "================ asymmetry $EXT ================"
-python results_plotting/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" --ext_demo_csv "$DATA/demo_${EXT}.csv" \
+python analysis/discordant/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" --ext_demo_csv "$DATA/demo_${EXT}.csv" \
   "${COMMON[@]}" --out_dir "$RUN/figures/asymmetry_allregions_$ext"
 echo "Done: $RUN/figures/asymmetry_allregions_{test,$ext}"

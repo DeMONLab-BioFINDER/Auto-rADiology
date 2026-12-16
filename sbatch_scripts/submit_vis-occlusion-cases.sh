@@ -6,7 +6,7 @@
 # negative and a discrepant case), inside the head only (--vis_brain_bbox).
 # Pick the IDs from <best_model_folder>/figures/visual_read_confidence_groups.csv
 # (column ID_ind, with prob and group) or visual_read_confidently_wrong_cases.csv,
-# written by results_plotting/analyze_model_confidence_visual_read.py.
+# written by analysis/confidence/analyze_model_confidence_visual_read.py.
 # target: prob = drop in probability (default), logit = drop in the model's log-odds, needed for
 # very confident scans (P ~1 or ~0), where the probability cannot move and the map is noise.
 # Maps go to <best_model_folder>/validation/visualization/occlusion_cases_<target>_<fill>_mask<M>_ov<O>.

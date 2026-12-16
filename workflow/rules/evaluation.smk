@@ -27,5 +27,5 @@ rule evaluate_external:
         f"python run_val.py --dataset {{wildcards.ext}} --best_model_folder {RUN} --model CNN3D "
         f"--data_type {config['data_type']} --input_path {DATA} --targets visual_read --cls_loss softmax --few_shot 0 "
         "--model_kwargs '{params.model_kwargs}' 2>&1 | tee {log}; "
-        f"python results_plotting/plot_visual_read_results.py {RUN} --dataset {{wildcards.ext}} "
+        f"python analysis/performance/plot_visual_read_results.py {RUN} --dataset {{wildcards.ext}} "
         "|| echo 'figures failed (results are fine)'"

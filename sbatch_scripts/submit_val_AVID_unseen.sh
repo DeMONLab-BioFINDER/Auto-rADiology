@@ -37,7 +37,7 @@ python "./run_val.py" \
 RUN_STATUS=${PIPESTATUS[0]}
 
 # Figures are a separate, non-fatal step: a plotting bug shouldn't mark this (expensive,
-# GPU) validation job as failed. See results_plotting/plot_unseen_validation_results.py.
+# GPU) validation job as failed. See analysis/suvr_model/plot_unseen_validation_results.py.
 # For run_val.py, "Output directory created at:" is <best_model_folder>/validation - exactly
 # what --final_run_dir expects, and only produced for --few_shot 0 (zero-shot) runs.
 RUN_DIR=$(grep -m1 '^Output directory created at: ' "$RUN_LOG" | sed 's/^Output directory created at: //')
@@ -49,7 +49,7 @@ elif [[ -z "$RUN_DIR" ]]; then
   echo "WARNING: could not determine run output directory; skipping figure generation."
 else
   echo "Generating figures for $RUN_DIR ..."
-  python results_plotting/plot_unseen_validation_results.py --final_run_dir "$RUN_DIR" \
+  python analysis/suvr_model/plot_unseen_validation_results.py --final_run_dir "$RUN_DIR" \
     || echo "WARNING: figure generation failed (validation results are unaffected)."
 fi
 

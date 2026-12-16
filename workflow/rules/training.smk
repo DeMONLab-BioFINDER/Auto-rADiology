@@ -47,7 +47,7 @@ rule cv5:
         f"--no-lr_scheduler --run_name {NAME}-cv5 2>&1 | tee {{log}}; "
         "grep -o 'Median best_epoch across folds: [0-9]*' {log} | grep -o '[0-9]*$' > {output.epochs}; "
         "test -s {output.epochs}; "
-        f"python results_plotting/plot_cv_summary.py {CV_RUN} || echo 'CV figures failed (results are fine)'"
+        f"python analysis/performance/plot_cv_summary.py {CV_RUN} || echo 'CV figures failed (results are fine)'"
 
 
 rule final_model:
@@ -65,5 +65,5 @@ rule final_model:
     shell:
         f"python run.py {TRAIN_ARGS} --model_kwargs '{{params.model_kwargs}}' --epochs $(cat {{input.epochs}}) --run_name {NAME}-final "
         "2>&1 | tee {log}; "
-        f"python results_plotting/plot_visual_read_results.py {RUN} --dataset Gothenburg "
+        f"python analysis/performance/plot_visual_read_results.py {RUN} --dataset Gothenburg "
         "|| echo 'figures failed (results are fine)'"

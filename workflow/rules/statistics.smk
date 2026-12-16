@@ -36,7 +36,7 @@ rule voxelwise_stats:
         runtime=720,
         cpus_per_task=16,   # Snakemake asks SLURM for 1 CPU unless told; the permutations need many
     shell:
-        f"python results_plotting/voxelwise_stats_visual_read.py {RUN} {{params.set_args}} --demo_csv {DEMO_POOL} "
+        f"python analysis/voxelwise/voxelwise_stats_visual_read.py {RUN} {{params.set_args}} --demo_csv {DEMO_POOL} "
         f"--pkl_dir {config['pkl_dir']} --ref_mask {DATA}/masks/voi_CerebGry_tau_2mm.nii "
         f"--atlas_dir {ATLAS} --n_perm {config['voxelwise_permutations']} "
         "--n_jobs {resources.cpus_per_task} --out_dir $(dirname {output}) 2>&1 | tee {log}"

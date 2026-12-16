@@ -33,3 +33,4 @@ results/**/checkpoints/
 # Personal Claude Code project notes (not for the team)
 CLAUDE.md.snakemake/
 .pytest_cache/
+*.egg-info/

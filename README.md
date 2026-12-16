@@ -41,9 +41,9 @@ Main external validation script:
 
 Main plotting scripts:
 
-- [results_plotting/plot_heldout_test_results.py](results_plotting/plot_heldout_test_results.py)
-- [results_plotting/plot_unseen_validation_results.py](results_plotting/plot_unseen_validation_results.py)
-- [results_plotting/plot_visual_read_results.py](results_plotting/plot_visual_read_results.py)
+- [analysis/suvr_model/plot_heldout_test_results.py](analysis/suvr_model/plot_heldout_test_results.py)
+- [analysis/suvr_model/plot_unseen_validation_results.py](analysis/suvr_model/plot_unseen_validation_results.py)
+- [analysis/performance/plot_visual_read_results.py](analysis/performance/plot_visual_read_results.py)
 
 ## Repository Structure
 
@@ -65,7 +65,7 @@ Core modules in [src/](src/):
 
 Plotting and utilities:
 
-- [results_plotting/](results_plotting/): plotting scripts for results visualization
+- [analysis/](analysis/): analysis and figure scripts, one folder per topic (performance, confidence, discordant, occlusion, voxelwise, dataset, viewers, suvr_model, ohbm2027; shared helpers in common/)
 - [sbatch_scripts/](sbatch_scripts/): SLURM scripts used on Berzelius
 - [environment_Berzelius.yml](environment_Berzelius.yml): conda environment file
 
@@ -85,6 +85,7 @@ Create environment:
 ```bash
 conda env create -f environment_Berzelius.yml
 conda activate ai-pet
+pip install -e .   # once, from the repository root: lets the analysis/ and scripts/ folders import each other and src/
 ```
 
 Key packages:
@@ -236,33 +237,33 @@ Typical saved outputs include:
 
 ## Plotting Workflow
 
-After generating result folders from the training/validation runs, use the plotting scripts in [results_plotting/](results_plotting/):
+After generating result folders from the training/validation runs, use the scripts in [analysis/](analysis/):
 
 ```bash
 # Regional SUVR model: held-out test results (test-set scatter panel + agreement + subgroup MAE)
-python results_plotting/plot_heldout_test_results.py \
+python analysis/suvr_model/plot_heldout_test_results.py \
   <path_to_result_folder>
 
 # Regional SUVR model: AVID unseen external validation results
-python results_plotting/plot_unseen_validation_results.py \
+python analysis/suvr_model/plot_unseen_validation_results.py \
   --final_run_dir <path_to_external_validation_result_folder>
 
 # Regional SUVR model: ground-truth SUVR distributions (discovery + AVID, Universal + per-region)
-python archive/results_plotting/plot_suvr_distributions.py  # archived: move back to results_plotting/ to run
+python archive/results_plotting/plot_suvr_distributions.py  # archived: move back into analysis/ to run
 
 # Regional SUVR model: per-fold metric spread from a --run_kfold_cv run (e.g. submit_mse-cv5.sh)
-python results_plotting/plot_cv_summary.py \
+python analysis/performance/plot_cv_summary.py \
   <path_to_result_folder>
 
 # Visual-read model: class balance + agreement with the expert clinical read
-python results_plotting/plot_visual_read_results.py \
+python analysis/performance/plot_visual_read_results.py \
   <path_to_result_folder>
 
 # Visual-read model: ground-truth class balance (discovery + AVID)
-python archive/results_plotting/plot_visual_read_distributions.py  # archived: move back to results_plotting/ to run
+python archive/results_plotting/plot_visual_read_distributions.py  # archived: move back into analysis/ to run
 ```
 
-All figures land in `<path_to_result_folder>/figures/` (AVID validation figures land in `<path_to_result_folder>/validation/figures/`, since `--final_run_dir` there is the validation subfolder). Shared plotting helpers (styling, formatting, figure builders, stats) live in [results_plotting/plot_utils.py](results_plotting/plot_utils.py) and are imported by all six scripts above.
+All figures land in `<path_to_result_folder>/figures/` (AVID validation figures land in `<path_to_result_folder>/validation/figures/`, since `--final_run_dir` there is the validation subfolder). Shared plotting helpers (styling, formatting, figure builders, stats) live in [analysis/common/plot_utils.py](analysis/common/plot_utils.py) and are imported by all six scripts above.
 
 `submit_mse-final-47.sh`, `submit_mse-cv5.sh`, and `archive/sbatch_scripts/submit_visual-read-subset-test.sh` already call the matching plotting script automatically right after training, as a separate non-fatal step (a plotting bug won't mark the training job itself as failed) — you only need to run these by hand for AVID validation, ground-truth distributions, or to regenerate a run's figures later.
 
@@ -313,7 +314,7 @@ The main scripts needed for reproduction are:
 
 - [run.py](run.py)
 - [run_val.py](run_val.py)
-- [results_plotting/plot_heldout_test_results.py](results_plotting/plot_heldout_test_results.py)
-- [results_plotting/plot_unseen_validation_results.py](results_plotting/plot_unseen_validation_results.py)
+- [analysis/suvr_model/plot_heldout_test_results.py](analysis/suvr_model/plot_heldout_test_results.py)
+- [analysis/suvr_model/plot_unseen_validation_results.py](analysis/suvr_model/plot_unseen_validation_results.py)
 
 These scripts, together with the original data and the conda environment file, are sufficient to recreate the current final results.

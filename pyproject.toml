@@ -1,0 +1,16 @@
+# Makes the repository installable, so `src` and `analysis` import from any script, wherever it sits:
+#     pip install -e .     (once per environment, from the repository root; -e = code changes apply at once)
+# The packages themselves come from environment_Berzelius.yml, not from here.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auto-radiology"
+version = "0.1.0"
+description = "Deep learning on tau-PET: visual-read classifier and regional SUVR regressor"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["src*", "analysis*"]

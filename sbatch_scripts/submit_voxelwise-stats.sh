@@ -1,7 +1,7 @@
 #!/bin/bash
 # SLURM batch job script for Berzelius HOPPER - submit from a berzelius-hopper login node.
 #
-# Voxelwise permutation statistics (results_plotting/voxelwise_stats_visual_read.py) for one final MNI
+# Voxelwise permutation statistics (analysis/voxelwise/voxelwise_stats_visual_read.py) for one final MNI
 # visual-read model, on its held-out test set and on AVID, one after the other (never pooled).
 # CPU work only (a GPU is requested because Berzelius jobs need one); the permutations use every CPU of the job.
 # Outputs: <run>/figures/voxelwise_stats_test/ and <run>/figures/voxelwise_stats_avid/
@@ -22,7 +22,7 @@ module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-h
 mamba activate ai-pet
 
 if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-if [[ ! -d results_plotting ]]; then echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; fi
+if [[ ! -d analysis ]]; then echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; fi
 
 RUN_ARG="$1"
 if [[ -z "$RUN_ARG" ]]; then echo "Usage: sbatch submit_voxelwise-stats.sh <final_run_folder>"; exit 1; fi
@@ -40,7 +40,7 @@ echo "Run: $RUN | sets: $SETS | $N_PERM permutations on $N_JOBS CPUs"
 
 for SET in $SETS; do
   echo -e "\n================ $SET ================"
-  python results_plotting/voxelwise_stats_visual_read.py "$RUN" --set "$SET" \
+  python analysis/voxelwise/voxelwise_stats_visual_read.py "$RUN" --set "$SET" \
     --pkl_dir "$PKL_DIR" --ref_mask "$REF_MASK" --atlas_dir "$ATLAS_DIR" \
     --demo_csv "$DATA/demo.csv" --ext_demo_csv "$DATA/demo_AVID_unseen.csv" \
     --n_perm "$N_PERM" --n_jobs "$N_JOBS"
