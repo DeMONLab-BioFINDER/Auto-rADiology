@@ -103,7 +103,9 @@ mkdir -p ../logs                                # SLURM logs of every job go to 
 python analysis/dataset/plot_fda_regions.py     # FDA reading regions + atlases, used by the occlusion step
 ```
 
-After a failure, run the same command again: only what is missing reruns. The commands of every step are in
+After a failure, run the same command again: only what is missing reruns. On Berzelius, Snakemake decides by file dates
+only (`rerun-triggers: mtime` in the profile): editing a rule's text never reruns finished steps. To rerun a step on
+purpose after changing it, add `--forcerun <rule>`. The commands of every step are in
 `workflow/rules/` and its logs in `<proj>/results/workflow_logs/`.
 
 The scripts in [sbatch_scripts/visual_read/train/](sbatch_scripts/visual_read/train/) run single steps (CV, final

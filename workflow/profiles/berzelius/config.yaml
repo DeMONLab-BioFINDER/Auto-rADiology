@@ -4,6 +4,9 @@ executor: slurm
 jobs: 30                 # jobs in the queue at once
 latency-wait: 120        # shared file system: wait for outputs to show up after a job ends
 rerun-incomplete: true
+rerun-triggers: mtime   # rerun a step only when an input file is newer or an output is missing, not when a
+                        # rule's text changes (renames, comments): finished models are never retrained by accident.
+                        # To rerun a step on purpose after changing it: --forcerun <rule>
 printshellcmds: true
 keep-going: true         # one failed branch (e.g. an occlusion chunk) doesn't stop the others
 default-resources:
