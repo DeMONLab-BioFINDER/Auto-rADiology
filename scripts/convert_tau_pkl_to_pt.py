@@ -3,10 +3,7 @@ import json
 import os
 import pickle
 import subprocess
-import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root, for `src.*` imports
 
 import numpy as np
 import pandas as pd
@@ -60,7 +57,7 @@ def _voxel_mm(affine):
 def _git_commit():
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-                              cwd=Path(__file__).resolve().parent.parent).stdout.strip() or None
+                              cwd=Path(__file__).resolve().parent).stdout.strip() or None
     except OSError:
         return None
 

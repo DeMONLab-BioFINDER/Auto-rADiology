@@ -1,13 +1,9 @@
 import os
-import sys
 import torch
 import argparse
 import numpy as np
-from pathlib import Path
 from torch.utils.data import DataLoader
 from monai.data import MetaTensor
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root, for `src.*` imports
 
 from src.data import build_master_table, get_transforms
 from src.cv import get_stratify_labels
