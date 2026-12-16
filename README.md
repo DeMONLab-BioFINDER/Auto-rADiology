@@ -1,320 +1,148 @@
 # Auto-rADiology
 
-## Purpose
+Deep learning on tau-PET scans ([18F]flortaucipir), straight from the PET image, without MRI. Two models share
+one training pipeline (`run.py` and a 3D CNN, `CNN3D`); only the targets differ:
 
-This repository contains the code used to develop and evaluate a 3D convolutional neural network for predicting regional tau-PET SUVR values from PET images. The analyses reported in this project comprise model development on the training cohort, final train/test evaluation, and external validation on the AVID unseen dataset.
+1. **Visual-read classifier** (main model): reproduces the expert visual read of a tau-PET scan (positive /
+   negative) as done for clinical trials, with the FDA/EMA-approved reading method. A scan is called positive when
+   the model's probability is above 0.5. Submitted as an OHBM 2027 abstract; see
+   [analysis/ohbm2027/README.md](analysis/ohbm2027/README.md).
+2. **Regional SUVR regressor**: predicts tau-PET SUVR in four CenTauR regions (Meta Temporal, Mesial Temporal,
+   Temporo-Parietal, Frontal). The first version is finished (see [The regional SUVR model](#the-regional-suvr-model));
+   more is planned.
 
-The main final outputs are:
+The repository holds code only: no images, demographics or results.
 
-- results from 5-fold cross-validation on the training pool
-- final train/test model
-- zero-shot external validation on the AVID unseen dataset
-- summary plots for these results
+## Setup
 
-The code used for data preprocessing, model training, and evaluation is available at: https://github.com/DeMONLab-BioFINDER/Auto-rADiology/tree/regional-suvr-nadine
-
-## Project Overview
-
-Input:
-
-- tau-PET images
-- demographic / label tables
-
-Prediction targets used in the final project:
-
-- `MetaTemporal`
-- `MesialTemporal`
-- `Frontal`
-- `TemporoParietal`
-
-Main model:
-
-- `CNN3D`
-
-Main training script:
-
-- [run.py](run.py)
-
-Main external validation script:
-
-- [run_val.py](run_val.py)
-
-Main plotting scripts:
-
-- [analysis/suvr_model/plot_heldout_test_results.py](analysis/suvr_model/plot_heldout_test_results.py)
-- [analysis/suvr_model/plot_unseen_validation_results.py](analysis/suvr_model/plot_unseen_validation_results.py)
-- [analysis/performance/plot_visual_read_results.py](analysis/performance/plot_visual_read_results.py)
-
-## Repository Structure
-
-Main scripts:
-
-- [run.py](run.py): training, train/validation/test split, and k-fold CV
-- [run_val.py](run_val.py): external validation / zero-shot evaluation
-
-Core modules in [src/](src/):
-
-- [src/params.py](src/params.py): command-line arguments and output folder naming
-- [src/data.py](src/data.py): data loading, demographics loading, image discovery
-- [src/train.py](src/train.py): model training and inference
-- [src/cv.py](src/cv.py): cross-validation logic
-- [src/models.py](src/models.py): model definitions
-- [src/hypertune.py](src/hypertune.py): hyperparameter tuning with optuna
-- [src/validation.py](src/validation.py): external validation logic
-- [src/utils.py](src/utils.py): utility functions
-
-Plotting and utilities:
-
-- [analysis/](analysis/): analysis and figure scripts, one folder per topic (performance, confidence, discordant, occlusion, voxelwise, dataset, viewers, suvr_model, ohbm2027; shared helpers in common/)
-- [sbatch_scripts/](sbatch_scripts/): SLURM scripts used on Berzelius
-- [environment_Berzelius.yml](environment_Berzelius.yml): conda environment file
-
-Data utilities (onboarding new raw data into the cached tensor format the pipeline expects):
-
-- [scripts/convert_tau_pkl_to_pt.py](scripts/convert_tau_pkl_to_pt.py): convert intermediate pickle batches to PyTorch `.pt` batches
-- [scripts/transform.py](scripts/transform.py): preprocess raw BIDS PET images into per-scan `.pt` tensors, anonymizing subject IDs in the process (original ID → shuffled ID mapping saved alongside the output)
-
-## Software Environment
-
-The project was run using NSC's Berzelius high performance computing environment. The environment used on Berzelius is defined in:
-
-- [environment_Berzelius.yml](environment_Berzelius.yml)
-
-Create environment:
+The code was developed on NSC's Berzelius cluster (SLURM, GPU) and runs anywhere with the conda environment:
 
 ```bash
 conda env create -f environment_Berzelius.yml
 conda activate ai-pet
-pip install -e .   # once, from the repository root: lets the analysis/ and scripts/ folders import each other and src/
+pip install -e .        # once, from the repository root: makes src/ and analysis/ importable from any script
 ```
 
-Key packages:
+Python 3.10, PyTorch, MONAI, pandas, scikit-learn, statsmodels, SciPy, nibabel, nilearn, matplotlib / seaborn.
 
-- Python 3.10
-- PyTorch 2.4
-- MONAI
-- pandas
-- scikit-learn
-- matplotlib
-- nibabel
-- optuna
+## Folders
 
-## Data Requirements
-
-The code expects image data plus demographics/label tables.
-
-Important note:
-
-- the repository does **not** contain the original medical image data
-- to reproduce results, the original data must be available in the expected folder format
-- on Berzelius, the cached `tau_batch_*.pt` files were generated with [scripts/convert_tau_pkl_to_pt.py](scripts/convert_tau_pkl_to_pt.py) so that the MONAI preprocessing step could be completed on CPU before training
-- this preprocessing step reduced the risk of GPU starvation caused by slow data loading, which can otherwise lead Berzelius to terminate a job while the GPU waits for input
-- the resulting `.pt` batches are already preprocessed; when `tau_batch_*.pt` files are present, the loader path in [src/data.py](src/data.py) bypasses MONAI transforms
-- if only raw images are available, the code can still apply MONAI preprocessing on the fly through the raw-image loading path rather than the cached `.pt` path
-
-By default, if `--input_path` is not given, the code uses:
+The code expects a project folder with the data and results next to the repository, never inside it:
 
 ```text
-<project_parent>/data
+<proj>/
+├── Auto-rADiology/   this repository
+├── data/             images and tables (see Data)
+└── results/          one folder per run, written by the code
 ```
 
-Demographic table loading is handled in [src/data.py](src/data.py).
+| In this repository | What |
+| --- | --- |
+| [run.py](run.py) | Train a model: train/test split, k-fold cross-validation (`--run_kfold_cv`), hyperparameter tuning (`--tune`, not used so far) |
+| [run_val.py](run_val.py) | Evaluate a trained model on an external set, as it is (zero-shot) |
+| [run_vis.py](run_vis.py) | Occlusion maps: which parts of a scan drive the model's output |
+| [src/](src/) | The pipeline: arguments (`params.py`), data loading (`data.py`), splits with leakage checks (`splits.py`), model (`models.py`), training (`train.py`), cross-validation (`cv.py`), checkpoints, occlusion (`vis.py`) |
+| [workflow/](workflow/) | Snakemake: the whole visual-read experiment, from training to figures |
+| [sbatch_scripts/](sbatch_scripts/) | SLURM jobs on Berzelius (single steps, and the analysis drivers) |
+| [analysis/](analysis/) | Analyses and figures, one folder per topic: `performance`, `confidence`, `discordant`, `occlusion`, `voxelwise`, `dataset`, `viewers`, `suvr_model`, `ohbm2027`; shared helpers in `common` |
+| [scripts/](scripts/) | One-off data preparation (raw images to cached tensors) |
+| [tests/](tests/) | Tests on fake data (see Tests) |
+| [archive/](archive/) | Code no longer in use, kept for reference ([archive/README.md](archive/README.md)) |
 
-Expected metadata columns include:
+## Data
 
-- `ID`
-- `site`
-- `visual_read`
-- `CL`
-- `age`
-- `gender`
+Not included. `--input_path` (default `<proj>/data`) points to a folder with:
 
-For this final project, the target columns also need to exist:
+- `demo.csv`: one row per scan of the training cohorts, with `ID`, `sID` (participant), `site` (cohort),
+  `visual_read` (0/1), `CL` (Centiloid), `age`, `gender`, `dx`, `apoe`, `amyloid_status`, and the regional SUVRs
+  `Universal`, `MesialTemporal`, `MetaTemporal`, `TemporoParietal`, `Frontal`.
+- `demo_<set>.csv`: the same for each external set, e.g. `demo_AVID_unseen.csv`.
+- `<data_type>/tau_batch_*.pt` and `tau_pt_manifest.json`: the images as preprocessed tensors, in batches indexed
+  by `ID`. `<data_type>` is the input version, e.g. `tau_T1MNI_pts` (MNI space, used for the main models) or
+  `tau_raw_2mm_pts` (native space). Made from the original images with
+  [scripts/convert_tau_pkl_to_pt.py](scripts/convert_tau_pkl_to_pt.py), so that the MONAI preprocessing runs once on
+  the CPU, not during training. Without these files the loader preprocesses raw images on the fly.
+- For the analyses: the reader-vote tables (`IDs_reads.csv`, `AVIDIDs_reads.csv`), `masks/` (cerebellar
+  reference region and CenTauR region masks) and `atlases/` (Desikan-Killiany atlas on the MNI template).
 
-- `MetaTemporal`
-- `MesialTemporal`
-- `Frontal`
-- `TemporoParietal`
+Splits are made per participant (all scans of one person on the same side), stratified by cohort and visual read,
+with a leakage check saved in each run folder (`splits/`).
 
-## Primary Workflows
+## Running the visual-read experiment
 
-The final project includes three main training/evaluation workflows:
+The whole experiment is one Snakemake workflow ([workflow/Snakefile](workflow/Snakefile), settings in
+[workflow/config.yaml](workflow/config.yaml)):
 
-### 1. 5-fold CV
-
-Estimate performance on the 80% training pool using 5-fold cross-validation, keeping the 20% hold-out test split untouched.
-
-Run via:
+5-fold cross-validation → final model (trained for the CV's median best epoch) → zero-shot evaluation on each
+external set → occlusion maps of every scan → voxelwise statistics → all analyses and figures.
 
 ```bash
-sbatch sbatch_scripts/submit_mse-cv5.sh
+# on Berzelius, from the repository root, inside tmux (Snakemake submits the jobs and waits)
+module load Miniforge3/25.3.1-0 && mamba activate snakemake
+snakemake --profile workflow/profiles/berzelius -n        # dry run: lists what would run
+snakemake --profile workflow/profiles/berzelius           # run it
 ```
 
-Or directly:
+Two set-ups:
+
+| | Command | Training | External sets | Run folder |
+| --- | --- | --- | --- | --- |
+| One cohort held out (default, OHBM abstract) | as above (`exclude: OASIS`) | all cohorts but OASIS-3 | OASIS-3, AVID | `<data_type>-attention-noOASIS-final` |
+| Regular split | add `--config exclude=""` | all cohorts | AVID | `<data_type>-attention-main-final` |
+
+After a failure, run the same command again: only what is missing reruns. The commands of every step are in
+`workflow/rules/` and its logs in `<proj>/results/workflow_logs/`.
+
+### Analyses on an existing model
+
+To (re)make the analyses for a trained model without retraining, run from the repository root:
 
 ```bash
-python run.py \
-  --no-tune \
-  --dataset Gothenburg \
-  --data_type tau_raw \
-  --targets MetaTemporal,MesialTemporal,Frontal,TemporoParietal \
-  --stratifycvby site,Universal \
-  --reg_loss mse \
-  --train_size 0.80 \
-  --val_size 0.00 \
-  --test_size 0.20 \
-  --run_kfold_cv \
-  --n_splits 5 \
-  --es_patience 15 \
-  --es_min_delta 0.001 \
-  --model_name_extra mse-cv5
+bash sbatch_scripts/run_visual-read-analysis.sh <run folder>     # performance, confidence, discordant cases,
+                                                                 # subgroups, regressions, asymmetry, Figure 1, ...
+sbatch sbatch_scripts/run_discordant-followup.sh <run folder>    # reader votes, occlusion summaries, discordant tables
+sbatch sbatch_scripts/submit_case-viewers.sh <run folder>        # interactive viewers of the discordant scans
 ```
 
-Results are saved to a timestamped folder in `results/`.
+The test set and each external set are analysed separately, never pooled. Figures go to `<run>/figures/`
+(test set) and `<run>/validation/figures_<set>/` (external sets). The analysis drivers list failed steps at the end
+instead of stopping.
 
-### 2. Final Train/Test Model
+## The regional SUVR model
 
-Train final model on the 80% training pool and evaluate once on the 20% hold-out test set, using the median epoch for early stopping that we found in the previous step (47).
-
-Run via:
+The first version predicts the four regional SUVRs from native-space images (`tau_raw`), trained with an MSE loss:
 
 ```bash
-sbatch sbatch_scripts/submit_mse-final-47.sh
+sbatch sbatch_scripts/submit_mse-cv5.sh            # 5-fold cross-validation
+sbatch sbatch_scripts/submit_mse-final-47.sh       # final model (47 epochs) + held-out test figures
+sbatch sbatch_scripts/submit_val_AVID_unseen.sh    # zero-shot evaluation on AVID + figures
 ```
 
-Or directly:
+Figures: [analysis/suvr_model/](analysis/suvr_model/) (true vs predicted, Bland-Altman, error by subgroup).
+
+Planned next: the same model for [18F]MK-6240 scans (towards one model for both tracers), a comparison with
+existing MRI-free quantification methods, and one attention map per region (attention pooling, as in the
+visual-read model, but with a map for each target).
+
+Both models come from the same code: `--targets visual_read` gives the classifier (cross-entropy loss), regional
+targets give the regressor (SmoothL1 / MSE), and both together would give one model for both.
+
+## Tests
+
+Needs `pytest` (`pip install pytest`; not in the conda environment file).
 
 ```bash
-python run.py \
-  --no-tune \
-  --dataset Gothenburg \
-  --data_type tau_raw \
-  --targets MetaTemporal,MesialTemporal,Frontal,TemporoParietal \
-  --stratifycvby site,Universal \
-  --reg_loss mse \
-  --train_size 0.80 \
-  --val_size 0.00 \
-  --test_size 0.20 \
-  --epochs 47 \
-  --model_name_extra mse-final-47
+pytest -m "not slow"   # rules that must always hold (splits, losses, the 0.5 decision rule, data loading): ~5 s
+pytest                 # also the whole workflow on fake data, compared with saved results: ~12 min
 ```
 
-Results are saved to a timestamped folder in `results/`.
+The slow test runs the Snakemake experiment, the analysis drivers, the viewers and the SUVR model on a small fake
+dataset, and checks that every result table matches [tests/golden/](tests/golden/). See
+[tests/README.md](tests/README.md), also for what to do when a test fails.
 
-### 3. AVID Unseen External Validation
+## Reproducing a result
 
-Evaluate the final Gothenburg-trained model on an unseen external dataset (zero-shot).
-
-Run via:
-
-```bash
-sbatch sbatch_scripts/submit_val_AVID_unseen.sh
-```
-
-Or directly:
-
-```bash
-python run_val.py \
-  --dataset AVID_unseen \
-  --best_model_folder <best_model_folder_name> \
-  --model CNN3D \
-  --data_type tau_raw \
-  --targets MetaTemporal,MesialTemporal,Frontal,TemporoParietal \
-  --few_shot 0
-```
-
-Replace `<best_model_folder_name>` with the folder name from the final Gothenburg run.
-
-Training and evaluation runs automatically create timestamped folders in a `results/` directory (created at runtime).
-
-Typical saved outputs include:
-
-- `RUN_INFO.txt`: dataset/targets/mode/split summary for the run
-- `splits/`: the overall train/val/test partition (subject-level CSVs) and a leakage audit
-- `final_model/`: checkpoints, per-epoch metrics/plots, and test predictions for the one trained model (direct train/test, train/val/test, or a hypertune outer retrain)
-- `evaluation/<dataset>/`: final held-out test predictions and summary metrics
-- `metrics.csv` and `oof_predictions.csv` (`--run_kfold_cv` runs only): per-fold summary metrics, and out-of-fold per-subject predictions tagged by fold; each `kfold-N/` folder has its own checkpoints/metrics/predictions
-
-## Plotting Workflow
-
-After generating result folders from the training/validation runs, use the scripts in [analysis/](analysis/):
-
-```bash
-# Regional SUVR model: held-out test results (test-set scatter panel + agreement + subgroup MAE)
-python analysis/suvr_model/plot_heldout_test_results.py \
-  <path_to_result_folder>
-
-# Regional SUVR model: AVID unseen external validation results
-python analysis/suvr_model/plot_unseen_validation_results.py \
-  --final_run_dir <path_to_external_validation_result_folder>
-
-# Regional SUVR model: ground-truth SUVR distributions (discovery + AVID, Universal + per-region)
-python archive/results_plotting/plot_suvr_distributions.py  # archived: move back into analysis/ to run
-
-# Regional SUVR model: per-fold metric spread from a --run_kfold_cv run (e.g. submit_mse-cv5.sh)
-python analysis/performance/plot_cv_summary.py \
-  <path_to_result_folder>
-
-# Visual-read model: class balance + agreement with the expert clinical read
-python analysis/performance/plot_visual_read_results.py \
-  <path_to_result_folder>
-
-# Visual-read model: ground-truth class balance (discovery + AVID)
-python archive/results_plotting/plot_visual_read_distributions.py  # archived: move back into analysis/ to run
-```
-
-All figures land in `<path_to_result_folder>/figures/` (AVID validation figures land in `<path_to_result_folder>/validation/figures/`, since `--final_run_dir` there is the validation subfolder). Shared helpers live in [analysis/common/](analysis/common/): `style.py` (colours, fonts, labels), `paths.py` (where data and results are), `stats.py`, `centaur.py` (CenTauR conversion and cut-offs), `subgroups.py` and `panels.py` (figure builders).
-
-`submit_mse-final-47.sh`, `submit_mse-cv5.sh`, and `archive/sbatch_scripts/submit_visual-read-subset-test.sh` already call the matching plotting script automatically right after training, as a separate non-fatal step (a plotting bug won't mark the training job itself as failed) — you only need to run these by hand for AVID validation, ground-truth distributions, or to regenerate a run's figures later.
-
-## Generated Figures
-
-Regional SUVR model, from `plot_heldout_test_results.py` (held-out test set):
-
-- `suvr_true_vs_predicted_test.png` — 4-panel per-region scatter, annotated with Pearson r, MAE, RMSE, R²
-- `suvr_true_vs_predicted_test_stats.csv` — the same per-region stats as a table
-- `suvr_bland_altman_test.png` — per-region mean-vs-difference agreement plot with bias and 95% limits of agreement
-- `suvr_mae_subgroup_test.png` — per-subject MAE boxplots by diagnosis, site, sex, APOE, amyloid status, and age group (whichever are present in the demographics table)
-
-From `plot_unseen_validation_results.py` (AVID external validation) — the same pattern: `suvr_true_vs_predicted_avid_unseen.png`, `suvr_true_vs_predicted_avid_unseen_stats.csv`, `suvr_bland_altman_avid_unseen.png`.
-
-From `plot_suvr_distributions.py` (dataset-level, not tied to one run — saved to `<proj_path>/results/suvr_distributions/` by default, i.e. alongside the run folders, never inside the git repo):
-
-- `suvr_distribution_universal_demo.png`, `suvr_distribution_universal_avid.png` — Universal SUVR distribution, discovery vs. AVID
-- `suvr_distribution_regions_demo.png`, `suvr_distribution_regions_avid.png` — same, broken out per region
-
-From `plot_cv_summary.py` (a `--run_kfold_cv` run, e.g. `submit_mse-cv5.sh` — reads the fold-level `metrics.csv` that `src/cv.py`'s `kfold_cv()` writes; there's no single held-out test split in CV mode, so this is fold-to-fold spread rather than a scatter panel):
-
-- `suvr_cv_fold_metrics.png` — MAE/RMSE/R² per fold (regression targets)
-- `visual_read_cv_fold_metrics.png` — AUC/accuracy per fold (only if CV was run with a `visual_read` target)
-- `cv_summary_stats.csv` — mean ± std per metric across folds
-
-Visual-read model, from `plot_visual_read_results.py`:
-
-- `visual_read_class_balance.png` — positive/negative counts, overall and by site, for this run's own dataset (`demo_<dataset>.csv` if it exists, e.g. `demo_AVID_unseen.csv`, else the generic `demo.csv` — not scoped to the train/val/test split)
-- `visual_read_roc_confusion_panel.png` — ROC curve (AUC) and confusion matrix at the Youden-optimal threshold, i.e. agreement with the expert clinical read
-- `visual_read_performance_stats.csv` — accuracy, sensitivity, specificity, balanced accuracy, F1, MCC, AUC at both the 0.5 and optimal thresholds
-- `visual_read_universal_suvr_by_outcome.png` — Universal tau SUVR density, one line per confusion-matrix category (true/false positive/negative, at the same Youden-optimal threshold as the confusion matrix) — shows whether discordant cases (false positives/negatives) sit near the decision boundary rather than being clear-cut model errors
-
-From `plot_visual_read_distributions.py` (dataset-level, not tied to one run — saved to `<proj_path>/results/visual_read_distributions/` by default, i.e. alongside the run folders, never inside the git repo):
-
-- `visual_read_class_balance_demo.png`, `visual_read_class_balance_avid.png` — visual_read positive/negative counts, discovery vs. AVID, overall and by site
-
-## Reproducibility Notes
-
-- Use the same train/test split settings as the example scripts in [sbatch_scripts/](sbatch_scripts/).
-- Result folder naming follows the convention defined in [src/params.py](src/params.py).
-- External validation requires the trained model folder from a previous run to be available.
-- The project was developed for Berzelius SLURM runs (use `sbatch sbatch_scripts/<script>.sh`), but commands can also be run manually if the environment and data are available.
-
-## Summary
-
-This repository contains all code used to train, evaluate, and plot the final models in the project.  
-The main scripts needed for reproduction are:
-
-- [run.py](run.py)
-- [run_val.py](run_val.py)
-- [analysis/suvr_model/plot_heldout_test_results.py](analysis/suvr_model/plot_heldout_test_results.py)
-- [analysis/suvr_model/plot_unseen_validation_results.py](analysis/suvr_model/plot_unseen_validation_results.py)
-
-These scripts, together with the original data and the conda environment file, are sufficient to recreate the current final results.
+- Each run folder starts with `RUN_INFO.txt` (data, targets, split) and keeps its train/test lists in `splits/`.
+- Code versions used for a submission are tagged in git, e.g. `ohbm2027-abstract`.
+- [analysis/ohbm2027/README.md](analysis/ohbm2027/README.md) lists, for every number and figure in the OHBM
+  abstract, the script and the output file it comes from.
