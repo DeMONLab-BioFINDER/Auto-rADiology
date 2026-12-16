@@ -7,5 +7,4 @@ Universal,symmetric (below median |LI|),6,2,0.16290146824175414,1.0,1.0,0.0,0.0,
 Universal,asymmetric (above median),6,2,0.6682759577629658,1.0,0.875,0.125,0.0,0.6
 MesialTemporal,symmetric (below median |LI|),6,2,1.249375114511101,0.75,0.875,-0.125,-0.8,0.6
 MesialTemporal,asymmetric (above median),6,2,2.8450746116890553,1.0,1.0,0.0,0.0,0.0
-Frontal,symmetric (below median |LI|),6,2,0.6932451488650487,0.875,1.0,-0.125,-0.6,0.0
-Frontal,asymmetric (above median),6,2,2.1546123265156174,1.0,1.0,0.0,0.0,0.0
+Frontal,symmetric (below median |LI|),6,4,1.5784369832631908,0.875,1.0,-0.125,-0.6,0.0

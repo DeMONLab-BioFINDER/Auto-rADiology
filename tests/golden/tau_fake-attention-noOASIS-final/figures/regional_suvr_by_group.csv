@@ -1,0 +1,6 @@
+group,n,Meta-temporal,Temporoparietal,Mesial temporal,Frontal
+Model + / Read +,1,1.83,1.78,1.75,1.33
+Model − / Read −,8,1.17,1.14,1.16,1.07
+Model − / Read +,3,1.26,1.23,1.24,1.11
+Model + / Read −,0,,,,
+Model − / Read + vs Model + / Read +: FDR p,,,,,

@@ -1,0 +1,1 @@
+ID,prob,pred,band,site,dx,age,amyloid_status,CL,apoe,CDR_SB,MesialTemporal,MetaTemporal,TemporoParietal,Frontal,Universal,amyloid,agreement,positive_votes,n_readers,tau score,MetaTemporal_absAI,TemporoParietal_absAI,evidence % Meta-temporal,evidence % Temporoparietal,evidence % Mesial temporal,evidence % Frontal,evidence % Outside cortex (share of whole-brain evidence)

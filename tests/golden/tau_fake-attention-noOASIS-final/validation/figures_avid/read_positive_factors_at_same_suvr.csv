@@ -1,0 +1,6 @@
+factor,n,n_model_neg,note,plain_or,plain_or_lo,plain_or_hi,plain_p,plain_note,plain_p_fdr
+Amyloid positive (vs negative),4,2,too few Model − scans / one group only,,,,,,
+MCI or AD dementia (vs CU),2,2,too few Model − scans / one group only,,,,,,
+APOE ε4 carrier,4,2,could not fit (one group (almost) never Model −),1.0,0.0198,50.3968,1.0,,1.0
+Age (per 10 years),4,2,could not fit (one group (almost) never Model −),2.2849,0.0789,66.1717,0.6194,,1.0
+Male (vs female),4,2,could not fit (one group (almost) never Model −),,,,,could not fit (one group (almost) never Model −),

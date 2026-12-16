@@ -7,7 +7,12 @@
 
 <root>/data/pkl/tau_batch_*.pkl      the same images as "original" scans (list of {"image", "meta": {"affine"}}),
                                      read by the SUVR analyses (asymmetry, voxelwise)
-<root>/data/masks/                   reference region + CenTauR masks on the same 2 mm grid
+<root>/data/masks/                   reference region, whole cerebellum, CenTauR masks and the FDA-region map,
+                                     on the same 2 mm grid
+<root>/data/atlases/lotter2025_mni_freesurfer/   a stand-in for the Desikan-Killiany atlas (same file names, a few cortex labels)
+
+The 2 mm grid is a 16-voxel cube in MNI space whose voxels fall exactly on voxels of the real MNI grid
+(91 x 109 x 91), so maps can be pasted into that grid (on_mni_grid) for the scripts that only accept it.
 
 Read-positive scans get a bright blob in one temporal-like corner, so a model can learn something.
 Everything comes from one seeded generator: the same call always writes the same files.
@@ -27,6 +32,9 @@ COLUMNS = ["ID", "sID", "site", "visual_read", "CL", "age", "gender", "dx", "apo
            "CDR", "CDR_SB", "Universal", "MesialTemporal", "MetaTemporal", "TemporoParietal", "Frontal"]
 SITES = ["ADNI", "NACC", "A4", "OASIS"]   # NACC = single reader, as in the real vote files; OASIS = left out
 DATA_TYPE = "tau_fake"
+ATLAS_NAME = "lotter2025_mni_freesurfer"   # the real folder name: the scripts' defaults find it
+MNI_2MM = np.array([[2.0, 0, 0, -90], [0, 2.0, 0, -126], [0, 0, 2.0, -72], [0, 0, 0, 1]])   # as make_case_viewer.py
+MNI_SHAPE = (91, 109, 91)
 
 
 def _table(rng, ids, sites):
@@ -120,13 +128,14 @@ def make_fake_project(root, n_dev=80, n_ext=12, size=16, batch_size=8, seed=0):
 
     # "original" scans for the SUVR analyses: same images, on a 2 mm grid centred on the origin
     affine = np.diag([VOXEL_MM, VOXEL_MM, VOXEL_MM, 1.0])
-    affine[:3, 3] = -VOXEL_MM * (size - 1) / 2
+    affine[:3, 3] = -VOXEL_MM * size / 2   # -16 mm: on the MNI grid (on_mni_grid)
     (data / "pkl").mkdir(exist_ok=True)
     for b in range(n_batches):
         batch = [{"image": v.numpy()[None], "meta": {"affine": affine}} for v in vols[b * batch_size:(b + 1) * batch_size]]
         with open(data / "pkl" / f"tau_batch_{b:03d}.pkl", "wb") as f:
             pickle.dump(batch, f)
     _masks(data / "masks", size, affine)
+    _atlas(data / "atlases" / ATLAS_NAME, data / "masks", size, affine)
     return data
 
 
@@ -145,3 +154,77 @@ def _masks(folder, size, affine):
     }
     for name, m in masks.items():
         nib.save(nib.Nifti1Image(m.astype(np.uint8), affine), folder / name)
+
+
+def _cortex(size):
+    """(x, y, z, shell): coordinates in -1..1 and a cortex-like shell inside the "head"."""
+    g = np.linspace(-1, 1, size)
+    xx, yy, zz = np.meshgrid(g, g, g, indexing="ij")
+    r = np.sqrt(xx**2 + yy**2 + zz**2)
+    return xx, yy, zz, (r > 0.35) & (r < 0.85)
+
+
+# DK-style labels: FreeSurfer numbers (left 1000 + k, right 2000 + k) and the FDA group each counts towards
+DK = [(9, "inferiortemporal", 1), (11, "lateraloccipital", 2), (29, "superiorparietal", 3),
+      (28, "superiorfrontal", 4), (33, "temporalpole", 5), (6, "entorhinal", 6)]
+
+
+def _atlas(atlas_dir, masks, size, affine):
+    """Fake DK atlas (file names as plot_fda_regions.py downloads them), the FDA-region map made from it
+    (values 1-6 in plot_fda_regions.GROUPS order) and a whole-cerebellum mask."""
+    atlas_dir.mkdir(parents=True, exist_ok=True)
+    xx, yy, zz, shell = _cortex(size)
+    part = np.select([yy > 0.4, (np.abs(xx) < 0.35) & (zz < 0), yy < -0.5, zz > 0.3, yy > 0.1],
+                     [3, 5, 1, 2, 4], default=0)        # index into DK: frontal, entorhinal, occipital, ...
+    labels = np.zeros(xx.shape, np.int16)
+    fda = np.zeros(xx.shape, np.uint8)
+    for k, (num, _, group) in enumerate(DK):
+        here = shell & (part == k)
+        labels[here & (xx < 0)] = 1000 + num
+        labels[here & (xx >= 0)] = 2000 + num
+        fda[here] = group
+    labels[(~shell) & (np.sqrt(xx**2 + yy**2 + zz**2) <= 0.35)] = 10   # a non-cortex label (Left-Thalamus)
+    nib.save(nib.Nifti1Image(labels, affine), atlas_dir / "seg-aparc.aseg_space-MNI152NLin2009cAsym_desc-smoothed.nii.gz")
+    names = [(10, "Left-Thalamus")] + [(h + num, f"ctx-{side}-{name}") for side, h in (("lh", 1000), ("rh", 2000))
+                                       for num, name, _ in DK]
+    pd.DataFrame(names).to_csv(atlas_dir / "seg-aparc.aseg_space-MNI152NLin2009cAsym.tsv", sep="\t", header=False,
+                               index=False)
+    nib.save(nib.Nifti1Image(fda, affine), masks / "fda_regions_MNI152NLin2009cAsym.nii.gz")
+    nib.save(nib.Nifti1Image(((zz < -0.3) & (np.abs(xx) < 0.6) & (np.abs(yy) < 0.6)).astype(np.uint8), affine),
+             masks / "voi_WhlCbl_2mm.nii")
+
+
+def _paste(x):
+    """A fake-grid volume inside a zero volume on the real MNI 2 mm grid."""
+    big = np.zeros(MNI_SHAPE, np.float32)
+    start = np.round(np.linalg.solve(MNI_2MM, [-VOXEL_MM * x.shape[-1] / 2] * 3 + [1])[:3]).astype(int)
+    big[tuple(slice(a, a + n) for a, n in zip(start, x.shape[-3:]))] = np.squeeze(x)
+    return big
+
+
+def pkl_to_mni_grid(src, dst, ids):
+    """The original-scan pkls that hold these IDs (and batch 0, which sets the batch length), on the MNI grid."""
+    src, dst = Path(src), Path(dst)
+    dst.mkdir(parents=True, exist_ok=True)
+    files = sorted(src.glob("tau_batch_*.pkl"))
+    with open(files[0], "rb") as f:
+        n = len(pickle.load(f))
+    for b in sorted({0} | {int(i) // n for i in ids}):
+        with open(src / f"tau_batch_{b:03d}.pkl", "rb") as f:
+            batch = pickle.load(f)
+        with open(dst / f"tau_batch_{b:03d}.pkl", "wb") as f:
+            pickle.dump([{"image": _paste(s["image"])[None], "meta": {"affine": MNI_2MM}} for s in batch], f)
+    return dst
+
+
+def to_mni_grid(src, dst):
+    """Copy an occlusion folder with every NIfTI pasted into the real MNI 2 mm grid (zeros around the cube),
+    for occlusion_group_maps.py and make_case_viewer.py, which only accept that grid."""
+    src, dst = Path(src), Path(dst)
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in sorted(src.iterdir()):
+        if f.name.endswith(".nii.gz"):
+            nib.save(nib.Nifti1Image(_paste(np.asarray(nib.load(f).dataobj, dtype=np.float32)), MNI_2MM), dst / f.name)
+        elif f.is_file():
+            dst.joinpath(f.name).write_bytes(f.read_bytes())
+    return dst

@@ -4,7 +4,7 @@ Checks that the code still does what it did, on fake data (no real scans, no GPU
 
 ```bash
 pytest -m "not slow"     # rule tests, ~5 s
-pytest                   # everything, ~5 min (includes the whole pipeline)
+pytest                   # everything, ~10 min (includes the whole pipeline)
 ```
 
 Needs `pytest` in the environment (`pip install pytest`).
@@ -19,7 +19,19 @@ Needs `pytest` in the environment (`pip install pytest`).
 - Model: two logits per scan with average and attention pooling; it can learn 8 scans; a checkpoint saves and loads to identical predictions, and loading into a different architecture fails loudly.
 - Data: `--input_path` is the data folder and the images are in `<input_path>/<data_type>`; every scan ID loads its own image (also across batch files); augmentation is only a left-right mirror.
 
-**`test_pipeline_golden.py`: same results** (slow). `pipeline.py` runs the Snakemake experiment step by step on fake data, with the same commands and settings as `workflow/rules/` (config exclude=OASIS, external sets OASIS + AVID). It covers splitting, 5-fold CV, the final model, zero-shot evaluation, the plots, and every step of `sbatch_scripts/run_visual-read-analysis.sh`. Every CSV it writes (176 files) must match `golden/`: same files, same columns, and numbers equal to about 6 significant digits. Not covered: occlusion maps and voxelwise statistics.
+**`test_pipeline_golden.py`: same results** (slow). `pipeline.py` runs on fake data, with the same commands and settings as the real scripts:
+
+- the Snakemake experiment (`workflow/rules/`, config exclude=OASIS, external sets OASIS + AVID): splitting, 5-fold CV, the final model, zero-shot evaluation, occlusion maps (in chunks, merged, group maps), voxelwise statistics, and every step of `sbatch_scripts/run_visual-read-analysis.sh`;
+- `run_discordant-followup.sh` and `submit_case-viewers.sh` on that model;
+- the regional SUVR model (`submit_mse-cv5.sh`, `submit_mse-final-47.sh`, `submit_val_AVID_unseen.sh` and their plots).
+
+Checks:
+
+- every step of the two analysis drivers ran (they list failures at the end instead of stopping);
+- every CSV matches `golden/`: same files, same columns, numbers equal to about 6 significant digits;
+- every other output (figures, NIfTI maps, viewer pages) is still written under the same name (`golden/all_output_files.txt`; contents not compared).
+
+The occlusion group maps and the case viewers only accept the real MNI grid (91 x 109 x 91), so they get the small fake maps pasted into that grid (`fake_data.to_mni_grid`). The test SUVR model is stratified by Universal only (site x Universal has more groups than the fake test set has scans).
 
 ## When a test fails
 
@@ -32,8 +44,9 @@ Needs `pytest` in the environment (`pip install pytest`).
 
 ## Files
 
-- `fake_data.py`: writes the fake dataset: demographics, cached tensors, "original" pkl images, masks and reader votes.
+- `fake_data.py`: writes the fake dataset: demographics, cached tensors, "original" pkl images, masks, a stand-in DK atlas and FDA-region map, and reader votes.
   Read-positive scans have a hot spot on one or both sides. A few reads disagree with the image, so the model makes some mistakes.
 - `launch.py`: copies the code into a throw-away project folder laid out like Berzelius, and runs scripts there on the CPU.
 - `pipeline.py`: the Snakemake steps.
-- `golden/`: the expected CSVs, from fake data only, so it holds no real IDs or results.
+- `cpu_only/sitecustomize.py`: loaded by every script the tests start: CPU only (no Apple GPU) and deterministic.
+- `golden/`: the expected CSVs and the list of output files, from fake data only, so it holds no real IDs or results.

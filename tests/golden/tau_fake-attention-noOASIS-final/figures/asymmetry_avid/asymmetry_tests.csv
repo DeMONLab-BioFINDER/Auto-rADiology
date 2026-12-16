@@ -31,11 +31,11 @@ MesialTemporal,read,check: same bilateral average,odds ratio per SD |LI|,could n
 MesialTemporal,model call,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
 MesialTemporal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,1.1045573032241993,-5.485309465881895,7.6944240723302935,0.7425197291207519,12.0,,
 MesialTemporal,"model call, read + only",check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
-Frontal,read,same hotter side,odds ratio per SD |LI|,,0.7701055603386512,0.11854314146572605,5.002926080172914,0.7843827212398116,12.0,0.7843827212398116,0.9410059439008593
+Frontal,read,same hotter side,odds ratio per SD |LI|,,0.5148853493600769,0.08643861436820263,3.0669964450884453,0.46595432747853716,12.0,0.7177554219423048,0.9175582141949287
 Frontal,model call,same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
-Frontal,model log-odds (same read),same hotter side,log-odds per SD |LI|,,1.9813590360214928,-1.1194093712000321,5.082127443243017,0.21042532113572332,12.0,0.42085064227144664,0.9175582141949287
+Frontal,model log-odds (same read),same hotter side,log-odds per SD |LI|,,0.9794256144694523,-4.331362996932945,6.290214225871849,0.7177554219423048,12.0,0.7177554219423048,0.9410059439008593
 Frontal,"model call, read + only",same hotter side,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
 Frontal,read,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
 Frontal,model call,check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,
-Frontal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,1.024429451965851,-5.9864421763656415,8.035301080297344,0.7745792904032042,12.0,,
+Frontal,model log-odds (same read),check: same bilateral average,log-odds per SD |LI|,,-1.5450615394761347,-4.630436827544362,1.5403137485920928,0.32635116659636865,12.0,,
 Frontal,"model call, read + only",check: same bilateral average,odds ratio per SD |LI|,could not be estimated (too few scans / separation),,,,,,,

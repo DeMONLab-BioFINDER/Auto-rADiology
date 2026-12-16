@@ -1,0 +1,5 @@
+group,n,median probability,median Centiloid,Centiloid 15-24 (just below cut-off),median Mesial temporal SUVR,median Meta-temporal SUVR,median Temporoparietal SUVR,median Frontal SUVR,median Universal SUVR,median age,cognitively unimpaired,unanimous (3-reader scans),graded moderate,median |LI| (%) meta-temporal,median % evidence outside cortex,median % evidence mesial temporal
+Aβ− / Model −,0,,,,,,,,,,,,,,,
+Aβ− / Model +,0,,,,,,,,,,,,,,,
+Aβ+ / Model −,2,0.012,56.1,,1.28,1.31,1.27,1.13,1.25,72,50% (1/2),100% (2/2),100% (2/2),0.5,94,23
+Aβ+ / Model +,2,0.950,52.3,,1.46,1.51,1.47,1.21,1.44,69,0% (0/2),50% (1/2),100% (2/2),15.3,13,2

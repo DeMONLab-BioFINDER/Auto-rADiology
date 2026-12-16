@@ -1,0 +1,10 @@
+characteristic,Model − / Read + vs Model + / Read +,plain p,plain FDR,same tau: OR of Model − [95% CI],same tau p,source
+Meta-temporal SUVR (tau amount),median 1.31 vs 1.51 (n 2 / 2),.333,,(this is the tau level),,visual_read_confidence_groups.csv (Mann-Whitney computed here)
+Diagnosis,,,,could not fit (one group (almost) never disagrees), (FDR ),"visual_read_subgroup_tests.csv (nan, primary family) + visual_read_errors_at_same_suvr.csv"
+Sex,,,,could not fit (one group (almost) never disagrees), (FDR ),"visual_read_subgroup_tests.csv (nan, primary family) + visual_read_errors_at_same_suvr.csv"
+APOE ε4,,,,could not fit (one group (almost) never disagrees), (FDR ),"visual_read_subgroup_tests.csv (nan, primary family) + visual_read_errors_at_same_suvr.csv"
+Amyloid status,,,,too few disagreements / one group only, (FDR ),"visual_read_subgroup_tests.csv (nan, primary family) + visual_read_errors_at_same_suvr.csv"
+Age,median age 72.3 vs 69.3,1.000,1.000,could not fit (one group (almost) never disagrees), (FDR ),"visual_read_subgroup_tests.csv (mann_whitney, primary family) + visual_read_errors_at_same_suvr.csv"
+CDR-SB (within diagnosis),median CDR-SB 0.65 vs nan,,,not run in the same-tau analysis,,"visual_read_subgroup_tests.csv (nan, secondary family)"
+"Left-right asymmetry, meta-temporal |LI| (%)",,,, per SD, (FDR ),asymmetry_tests.csv (OR inverted from Model + to Model −)
+Reader tau score: moderate vs frequent,,,,,,reader votes 1_disagreement_by_group / 1_tests / 6_grade_at_same_suvr

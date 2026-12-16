@@ -1,0 +1,4 @@
+group,n,cortical_positive_evidence,Meta-temporal amount,Temporoparietal amount
+TP,1,72.9431,44.290104,59.37501
+FN,3,0.3469574,0.0,0.0
+TN,8,0.03829539,0.0,0.0

@@ -45,6 +45,7 @@ N_TASKS=${SLURM_ARRAY_TASK_COUNT:-1}
 DATA_TYPE="${DATA_TYPE:-tau_T1MNI_pts}"
 DATASET="${DATASET:-Gothenburg}"
 POOL="${POOL:-avg}"
+INPUT_PATH="${INPUT_PATH:-/proj/berzelius-2024-156/users/x_nadpi/data}"   # folder with <data_type>/ and demo.csv
 NPOOLS="${NPOOLS:-}"
 TARGET=logit; MASK_SIZE=4; OVERLAP=0.5; FILL=median_brain
 KW=()
@@ -54,6 +55,8 @@ MODEL_ARGS=()
 if (( ${#KW[@]} )); then
   MODEL_ARGS=(--model_kwargs "{$(IFS=,; echo "${KW[*]}")}")
 fi
+# MODEL_KWARGS (JSON) replaces the above, for other model settings (the tests: a narrower model)
+[[ -n "$MODEL_KWARGS" ]] && MODEL_ARGS=(--model_kwargs "$MODEL_KWARGS")
 
 DATASET_TAG=""
 [[ "$DATASET" != "Gothenburg" ]] && DATASET_TAG="${DATASET}_"
@@ -98,7 +101,7 @@ python ./run_vis.py \
   --best_model_folder "$BEST_MODEL_FOLDER" \
   --model CNN3D \
   --data_type "$DATA_TYPE" \
-  --input_path /proj/berzelius-2024-156/users/x_nadpi/data \
+  --input_path "$INPUT_PATH" \
   --targets visual_read \
   --cls_loss softmax \
   --visualization_name occlusion \
