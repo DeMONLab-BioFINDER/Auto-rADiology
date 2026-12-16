@@ -44,7 +44,7 @@ The code expects a project folder with the data and results next to the reposito
 | [src/](src/) | The pipeline: arguments (`params.py`), data loading (`data.py`), splits with leakage checks (`splits.py`), model (`models.py`), training (`train.py`), cross-validation (`cv.py`), checkpoints, occlusion (`vis.py`) |
 | [workflow/](workflow/) | Snakemake: the whole visual-read experiment, from training to figures |
 | [sbatch_scripts/](sbatch_scripts/) | SLURM jobs on Berzelius (single steps, and the analysis drivers) |
-| [analysis/](analysis/) | Analyses and figures, one folder per topic: `performance`, `confidence`, `discordant`, `occlusion`, `voxelwise`, `dataset`, `viewers`, `suvr_model`, `ohbm2027`; shared helpers in `common` |
+| [analysis/](analysis/) | Analyses and figures, one folder per topic: `performance`, `confidence`, `discordant`, `occlusion`, `voxelwise`, `dataset`, `viewers`, `suvr_model`, `ohbm2027`; shared helpers in `common`. Each folder has a README saying what its scripts answer and how they are run |
 | [scripts/](scripts/) | One-off data preparation (raw images to cached tensors) |
 | [tests/](tests/) | Tests on fake data (see Tests) |
 | [archive/](archive/) | Code no longer in use, kept for reference ([archive/README.md](archive/README.md)) |
