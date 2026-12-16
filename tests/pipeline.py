@@ -95,7 +95,7 @@ def run_pipeline(root):
             ["--set", "avid", "--ext_dataset", s, "--ext_demo_csv", data / f"demo_{s}.csv"]
         run_python(code, "analysis/voxelwise/voxelwise_stats_visual_read.py", run, *set_args, "--demo_csv", demo_pool,
                    "--pkl_dir", pkl, "--ref_mask", masks / "voi_CerebGry_tau_2mm.nii", "--atlas_dir", atlas,
-                   "--n_perm", N_PERM, "--n_jobs", "1", "--out_dir", run / "figures" / f"voxelwise_stats_{label(s)}")
+                   "--n_perm", N_PERM, "--n_jobs", "1", "--out_dir", run / "analysis" / label(s) / "voxelwise" / "voxelwise_stats")
 
     # rule analysis (PKL_DIR: Snakemake relies on the driver's Berzelius default)
     analysis_log = run_bash(code, "sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh", run,
@@ -105,8 +105,8 @@ def run_pipeline(root):
     # not in Snakemake: discordant follow-up and the case viewers (AVID as the external set, as on Berzelius)
     followup_log = run_bash(code, "sbatch_scripts/visual_read/analysis/run_discordant-followup.sh", run,
                             env={"DATA": str(data), "EXT": "AVID_unseen", "PKL_DIR": str(pkl)})
-    cases = [run / "figures/discordant_by_confidence/cases.csv",
-             run / "validation/figures_avid/discordant_by_confidence/cases.csv"]
+    cases = [run / "analysis/test/discordant/discordant_by_confidence/cases.csv",
+             run / "analysis/avid/discordant/discordant_by_confidence/cases.csv"]
     pkl_mni = pkl_to_mni_grid(pkl, data / "pkl_mni", pd.concat(pd.read_csv(c) for c in cases)["ID"])
     run_bash(code, "sbatch_scripts/visual_read/analysis/submit_case-viewers.sh", run, env={"DATA": str(data), "PKL_DIR": str(pkl_mni)})
 

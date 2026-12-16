@@ -3,15 +3,15 @@
 #
 # Case viewers (analysis/viewers/make_case_viewer.py) for every discordant scan of one final MNI model, test and
 # AVID, then the case review page (make_case_review.py) linking to them. Everything stays on Berzelius: open
-# <run>/validation/visualization/case_review.html in Firefox inside ThinLinc. Reading the original images from the
+# <run>/analysis/case_review.html in Firefox inside ThinLinc. Viewers: <run>/analysis/<set>/viewers/discordant/. Reading the original images from the
 # pkls is the slow part (several minutes per set).
 #
 # Usage (from the Auto-rADiology root):
 #   sbatch sbatch_scripts/visual_read/analysis/submit_case-viewers.sh <final_run_folder>
 #   ANSWERS=<earlier review csv> sbatch ...   pre-fills the review page with earlier answers (columns Set, ID + questions)
 #   SPLIT=1 sbatch ...   instead: every scan where the three readers split 2-1 (any model call, both reads). Reruns
-#                        analyze_reader_votes.py (fast) for its 7_split_vote_cases.csv, then viewers_split_<set>/ and
-#                        split_review.html (same questions and answer saving as case_review.html).
+#                        analyze_reader_votes.py (fast) for its 7_split_vote_cases.csv, then <set>/viewers/split/ and
+#                        <run>/analysis/split_review.html (same questions and answer saving as case_review.html).
 
 #SBATCH -A berzelius-2026-231
 #SBATCH -p berzelius-hopper-cpu
@@ -37,9 +37,9 @@ if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results
 V="$RUN/validation/visualization"
 T="$V/occlusion_all_logit_median_brain_mask4_ov0.5"
 A="$V/occlusion_all_AVID_unseen_logit_median_brain_mask4_ov0.5"
-CT="$RUN/figures/discordant_by_confidence/cases.csv"
-CA="$RUN/validation/figures_avid/discordant_by_confidence/cases.csv"   # older runs: validation/figures
-[[ -f "$CA" ]] || CA="$RUN/validation/figures/discordant_by_confidence/cases.csv"
+OUT="$RUN/analysis"
+CT="$OUT/test/discordant/discordant_by_confidence/cases.csv"
+CA="$OUT/avid/discordant/discordant_by_confidence/cases.csv"
 COMMON=(--pkl_dir "${PKL_DIR:-/proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI}" --cbl_mask "$DATA/masks/voi_WhlCbl_2mm.nii"
         --regions "$DATA/masks/fda_regions_MNI152NLin2009cAsym.nii.gz")
 # "About this scan" section of each viewer: demographics + per-reader votes for that set
@@ -48,29 +48,27 @@ INFO_A=(--demo_csv "$DATA/demo_AVID_unseen.csv" --votes "$DATA/AVIDIDs_reads.csv
 ids() { python -c "import pandas as pd; print(','.join(pd.read_csv('$1')['ID'].astype(str)))"; }
 
 if [[ -n "$SPLIT" ]]; then
-  VOTES_OUT="$(cd .. && pwd)/results/reader_votes"
-  RUN_NAME=$(basename "$RUN")
   echo "================ reader votes (split list) ================"
   python analysis/discordant/analyze_reader_votes.py "$RUN" --votes "$DATA/IDs_reads.csv" --dataset Gothenburg \
-    --demo_csv "$DATA/demo.csv" --out_dir "$VOTES_OUT"
+    --demo_csv "$DATA/demo.csv"
   python analysis/discordant/analyze_reader_votes.py "$RUN" --votes "$DATA/AVIDIDs_reads.csv" --dataset AVID_unseen \
-    --demo_csv "$DATA/demo_AVID_unseen.csv" --out_dir "$VOTES_OUT"
-  CT="$VOTES_OUT/${RUN_NAME}_Gothenburg/7_split_vote_cases.csv"
-  CA="$VOTES_OUT/${RUN_NAME}_AVID_unseen/7_split_vote_cases.csv"
+    --demo_csv "$DATA/demo_AVID_unseen.csv"
+  CT="$OUT/test/discordant/reader_votes/7_split_vote_cases.csv"
+  CA="$OUT/avid/discordant/reader_votes/7_split_vote_cases.csv"
   echo "================ split viewers ================"
-  [[ -n "$(ids "$CT")" ]] && python analysis/viewers/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$V/viewers_split_test"
-  [[ -n "$(ids "$CA")" ]] && python analysis/viewers/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$V/viewers_split_avid"
+  [[ -n "$(ids "$CT")" ]] && python analysis/viewers/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$OUT/test/viewers/split"
+  [[ -n "$(ids "$CA")" ]] && python analysis/viewers/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$OUT/avid/viewers/split"
   python analysis/viewers/make_case_review.py --cases "test=$CT" "AVID=$CA" \
-    --viewers "test=$V/viewers_split_test" "AVID=$V/viewers_split_avid" \
-    ${ANSWERS:+--answers "$ANSWERS"} --out "$V/split_review.html"
+    --viewers "test=$OUT/test/viewers/split" "AVID=$OUT/avid/viewers/split" \
+    ${ANSWERS:+--answers "$ANSWERS"} --out "$OUT/split_review.html"
   exit 0
 fi
 
 echo "================ test viewers ================"
-python analysis/viewers/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$V/viewers_discordant_test"
+python analysis/viewers/make_case_viewer.py --vis_dir "$T" --ids "$(ids "$CT")" "${COMMON[@]}" "${INFO_T[@]}" --out_dir "$OUT/test/viewers/discordant"
 echo "================ AVID viewers ================"
-python analysis/viewers/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$V/viewers_discordant_avid"
+python analysis/viewers/make_case_viewer.py --vis_dir "$A" --ids "$(ids "$CA")" "${COMMON[@]}" "${INFO_A[@]}" --out_dir "$OUT/avid/viewers/discordant"
 echo "================ review page ================"
 python analysis/viewers/make_case_review.py --cases "test=$CT" "AVID=$CA" \
-  --viewers "test=$V/viewers_discordant_test" "AVID=$V/viewers_discordant_avid" \
-  ${ANSWERS:+--answers "$ANSWERS"} --out "$V/case_review.html"
+  --viewers "test=$OUT/test/viewers/discordant" "AVID=$OUT/avid/viewers/discordant" \
+  ${ANSWERS:+--answers "$ANSWERS"} --out "$OUT/case_review.html"

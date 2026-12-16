@@ -35,7 +35,8 @@ Outcome groups (cut-off 0.5): Model + / Read + (true positive), Model - / Read +
 Usage:
     python analysis/occlusion/occlusion_group_maps.py <occlusion_all folder> --centaur_dir <data>/masks
         [--atlas_dir <DK atlas folder>] [--regions <fda_regions_MNI152NLin2009cAsym.nii.gz>] [--label "Held-out test"]
-Outputs (<folder>/group_maps/, no IDs): group_mean_<group>.nii.gz, group_montage.png, group_surface.png,
+Outputs (<run>/analysis/<set>/occlusion/ for a run's occlusion_all folder, else <folder>/group_maps/; no IDs):
+group_mean_<group>.nii.gz, group_montage.png, group_surface.png,
 centaur_shares_by_group.csv (median share and enrichment per group, plus each region's volume share),
 centaur_share_tests.csv, centaur_amount_by_group.csv, centaur_amount_tests.csv (and centaur_shares_per_scan.csv,
 which has IDs); with --regions also
@@ -54,6 +55,7 @@ from nilearn import image, plotting
 from statsmodels.stats.multitest import multipletests
 
 from analysis.common.atlas_utils import CENTAUR_FILES as CENTAUR, DKCortex
+from analysis.common.paths import occlusion_group_dir
 from analysis.viewers.make_case_viewer import MNI_2MM_RAS, MNI_SHAPE, brain_mask, on_mni_grid, region_zones
 
 ZONES = {1: "Posterolateral temporal", 2: "Occipital", 3: "Parietal / precuneus", 4: "Frontal",
@@ -236,7 +238,7 @@ def main():
     if not (args.vis_dir and args.centaur_dir):
         raise SystemExit("vis_dir and --centaur_dir are needed (or --replot)")
     vis = Path(args.vis_dir)
-    out = Path(args.out_dir) if args.out_dir else vis / "group_maps"
+    out = Path(args.out_dir) if args.out_dir else occlusion_group_dir(vis)
     out.mkdir(parents=True, exist_ok=True)
     summary = pd.read_csv(vis / "summary.csv")
     summary = summary.dropna(subset=["visual_read", "pred"])

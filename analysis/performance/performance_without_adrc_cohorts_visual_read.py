@@ -18,7 +18,7 @@ read - and look at the CIs, not only AUC. This is a check, not a different resul
 
 Usage:
     python analysis/performance/performance_without_adrc_cohorts_visual_read.py <final_run_dir> [--demo_csv data/demo.csv]
-Outputs (<run_dir>/figures/performance_without_adrc/, outside the repo; no IDs):
+Outputs (<run_dir>/analysis/test/performance/performance_without_adrc/; no IDs):
     performance_without_adrc.csv   one row per subset, same columns as performance_summary.csv
     sites_per_subset.csv           which cohorts (and how many test scans) are in each subset
 """
@@ -28,6 +28,7 @@ from pathlib import Path
 import pandas as pd
 
 from analysis.performance.performance_summary_visual_read import load_set, summarise
+from analysis.common.paths import analysis_dir
 
 # Matched on the start of the site name, case ignored (so "OASIS", "OASIS3", "OASIS-3" all count).
 NACC_OASIS = ("NACC", "OASIS")
@@ -52,7 +53,7 @@ def starts_with_any(site: pd.Series, prefixes) -> pd.Series:
 def main():
     args = parse_args()
     run = Path(args.run_dir).resolve()
-    out = Path(args.out_dir) if args.out_dir else run / "figures" / "performance_without_adrc"
+    out = Path(args.out_dir) if args.out_dir else analysis_dir(run, "test", "performance") / "performance_without_adrc"
     out.mkdir(parents=True, exist_ok=True)
 
     args.ext_dataset, args.ext_demo_csv = None, None  # load_set reads these only for the external set

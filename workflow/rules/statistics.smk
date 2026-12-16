@@ -25,7 +25,7 @@ rule voxelwise_stats:
     input:
         lambda wc: predictions(set_of(wc.label)),
     output:
-        f"{RUN}/figures/voxelwise_stats_{{label}}/summary.csv",
+        f"{RUN}/analysis/{{label}}/voxelwise/voxelwise_stats/summary.csv",
     wildcard_constraints:
         label="|".join(label(s) for s in SETS),
     params:

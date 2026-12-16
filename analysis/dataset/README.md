@@ -16,6 +16,9 @@ python analysis/dataset/inspect_scans.py 54 235 16 \
     --runs <run_dir>
 ```
 
-**Outputs** go to `<proj_path>/results/` (outside the repo): `dataset_description/`, `excluded_regions/`, `fda_regions/` and `scan_inspection/`.
+**Outputs:** when the analysis driver runs them, `describe_dataset.py` and `check_excluded_regions.py` write into the model's run
+folder (`<run>/analysis/<set>/dataset/dataset_description/` and `.../dataset/excluded_regions/`), so each model keeps its
+own copy. Run by hand, they and the other scripts write to `<proj_path>/results/` (outside the repo):
+`dataset_description/`, `excluded_regions/`, `fda_regions/` and `scan_inspection/`.
 
 `inspect_scans.py` output shows scan IDs and images. It is for looking at on Berzelius, not for slides.

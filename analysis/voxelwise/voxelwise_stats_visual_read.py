@@ -45,7 +45,7 @@ Usage (Berzelius, a job: the permutations take a while, see sbatch_scripts/visua
         --ref_mask ../data/masks/voi_CerebGry_tau_2mm.nii \\
         [--centaur_dir <folder with Meta_CenTauR.nii.gz, ...> (default: the --ref_mask folder)]
         [--atlas_dir <DK atlas folder>] [--n_perm 5000] [--n_jobs 16]
-Outputs (<run_dir>/figures/voxelwise_stats_<set>/, no IDs): per analysis <name>_t.nii.gz,
+Outputs (<run_dir>/analysis/<set>/voxelwise/voxelwise_stats/, no IDs): per analysis <name>_t.nii.gz,
 <name>_logp_tfce.nii.gz, <name>_logp_maxt.nii.gz (-log10 FWE p), <name>.png (significant voxels),
 <name>_unthresholded.png (the t-map where |t| > 2, no correction: a look, not a test), <name>_mean_difference.png
 (+ .nii.gz: mean SUVR of the tested group minus the other, nothing held equal, no test); summary.csv (n, voxels
@@ -71,7 +71,7 @@ from scipy.ndimage import binary_dilation, gaussian_filter
 from analysis.common.atlas_utils import DKCortex, centaur_masks
 from analysis.viewers.make_case_viewer import region_zones
 from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
-from analysis.common.paths import find_demo_csv, resolve_path
+from analysis.common.paths import analysis_dir, find_demo_csv, resolve_path, set_folder
 from analysis.common.subgroups import add_subgroup_columns
 from analysis.performance.regress_model_output_visual_read import CLIP, find_ext_demo
 from analysis.voxelwise.voxelwise_visual_read import brain_mask_on_grid, suvr_images
@@ -272,7 +272,7 @@ def plot_map(t_img, sig_img, title: str, out: Path, regions_img=None, set_label:
 def main():
     args = parse_args()
     run = Path(args.run_dir)
-    out = Path(args.out_dir) if args.out_dir else run / "figures" / f"voxelwise_stats_{args.set}"
+    out = Path(args.out_dir) if args.out_dir else analysis_dir(run, "test" if args.set == "test" else set_folder(args.ext_dataset), "voxelwise") / "voxelwise_stats"
     out.mkdir(parents=True, exist_ok=True)
 
     table = load_table(run, args)

@@ -13,7 +13,7 @@ counts are the plain-language version. Everything is descriptive with CIs; sets 
 Usage:
     python analysis/performance/performance_summary_visual_read.py <final_run_dir> \\
         [--sets test avid] [--demo_csv data/demo.csv] [--ext_demo_csv data/demo_AVID_unseen.csv]
-Outputs (<run_dir>/figures/performance_summary/, outside the repo; no IDs):
+Outputs (<run_dir>/analysis/<set>/performance/performance_summary/, the external set's folder when it is included; no IDs):
     performance_summary.csv   one row per set
     per_cohort.csv            one row per cohort (and the external set)
     roc_test_avid.png         ROC curves of both sets, 0.5 cut-off marked, MetaTemporal SUVR as dashed baseline
@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, cohen_kappa_score, roc_auc_score, roc_curve
 
-from analysis.common.paths import find_demo_csv, resolve_path, PROJ, REPO
+from analysis.common.paths import analysis_dir, find_demo_csv, resolve_path, set_folder, PROJ, REPO
 from analysis.common.stats import bootstrap_auc_ci, wilson_interval
 from analysis.common.style import external_name
 
@@ -184,7 +184,7 @@ def main():
     args = parse_args()
     run = Path(args.run_dir).resolve()
     SET_LABELS["avid"] = f"External ({external_name(args.ext_dataset)})"  # the external set, whichever it is
-    out = Path(args.out_dir) if args.out_dir else run / "figures" / "performance_summary"
+    out = Path(args.out_dir) if args.out_dir else analysis_dir(run, "test" if "avid" not in args.sets else set_folder(args.ext_dataset), "performance") / "performance_summary"
     out.mkdir(parents=True, exist_ok=True)
     sets = {w: load_set(run, w, args) for w in args.sets}
     summary = pd.DataFrame({w: summarise(d, args.n_boot) for w, d in sets.items()}).T

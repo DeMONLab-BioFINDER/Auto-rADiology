@@ -424,7 +424,7 @@ def level_description(df: pd.DataFrame, cutoff: float, model_cutoff: float = np.
 def main():
     args = parse_args()
     run_dir = Path(args.run_dir).resolve()
-    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset)
+    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset, "confidence")
     df = pd.read_csv(preds_path)
     if "prob" not in df.columns:
         raise ValueError(f"{preds_path} has no 'prob' column - is this a visual_read run?")

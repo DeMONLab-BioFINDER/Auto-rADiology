@@ -28,7 +28,7 @@ rule occlusion_chunk:
 rule occlusion_group_maps:
     """Merge the chunks (the chunk folders are emptied, hence the flag files); group mean maps, shares of the
     cortical evidence in the CenTauR regions and their tests (FDA-region approximation as a supplement), in
-    <occlusion folder>/group_maps/."""
+    <run>/analysis/<set>/occlusion/."""
     input:
         lambda wc: [f"{FLAGS}/occlusion_{wc.set}_chunk{k}.done" for k in CHUNKS],
     output:

@@ -15,4 +15,4 @@ You usually don't run them one by one. [run_visual-read-analysis.sh](../../sbatc
 | [performance_without_adrc_cohorts_visual_read.py](performance_without_adrc_cohorts_visual_read.py) | Could the same person under two IDs (NACC/SCAN, OASIS-3, ADNI share ADRC volunteers) inflate the test results? Recomputes them without NACC/OASIS-3, and without all three. | by hand |
 | [compare_model_vs_suvr_threshold.py](compare_model_vs_suvr_threshold.py) | Does the model do better than a simple SUVR cut-off (the published CenTauR cut-off, or one fitted on the training scans)? | run_visual-read-analysis.sh |
 
-**Outputs** go into the run folder: `<run>/figures/` for the held-out test set, and `<run>/validation/figures_<set>/` for each external set (e.g. AVID).
+**Outputs** go into the run folder: `<run>/analysis/test/performance/` for the held-out test set, `<run>/analysis/<set>/performance/` for each external set (e.g. `avid`, `oasis`). Outputs that compare test and an external set side by side go in the external set's folder.

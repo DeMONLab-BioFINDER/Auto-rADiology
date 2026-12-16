@@ -37,7 +37,7 @@ Usage:
     python analysis/discordant/asymmetry_visual_read.py <final_run_dir> --set test \\
         --pkl_dir /proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI \\
         --ref_mask <masks>/voi_CerebGry_tau_2mm.nii --centaur_dir <folder with Meta_CenTauR.nii.gz, TP_CenTauR.nii.gz>
-Outputs (<run_dir>/figures/asymmetry_<set>/): asymmetry_tests.csv, auc_by_asymmetry.csv, asymmetry.png (no IDs);
+Outputs (<run_dir>/analysis/<set>/discordant/asymmetry/): asymmetry_tests.csv, auc_by_asymmetry.csv, asymmetry.png (no IDs);
 asymmetry_per_scan.csv (has IDs).
 --from_per_scan <asymmetry_per_scan.csv>: rerun the statistics from an earlier run's per-scan table (no images needed).
 """
@@ -57,7 +57,7 @@ from nilearn import image
 from sklearn.metrics import roc_auc_score
 from statsmodels.stats.multitest import multipletests
 
-from analysis.common.paths import find_demo_csv, resolve_path
+from analysis.common.paths import analysis_dir, find_demo_csv, resolve_path, set_folder
 from analysis.common.style import CONFUSION_CATEGORY_PALETTE, external_name
 from analysis.common.subgroups import add_subgroup_columns
 from analysis.performance.regress_model_output_visual_read import CLIP, find_ext_demo
@@ -197,7 +197,7 @@ def paired_auc_diff(y, a, b, n_boot, seed=0):
 def main():
     args = parse_args()
     run = Path(args.run_dir)
-    out = Path(args.out_dir) if args.out_dir else run / "figures" / f"asymmetry_{args.set}"
+    out = Path(args.out_dir) if args.out_dir else analysis_dir(run, "test" if args.set == "test" else set_folder(args.ext_dataset), "discordant") / "asymmetry"
     out.mkdir(parents=True, exist_ok=True)
     if args.from_per_scan:
         d = pd.read_csv(args.from_per_scan)

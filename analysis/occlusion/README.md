@@ -9,4 +9,4 @@ Occlusion covers one small block of the scan at a time and checks how much the m
 
 Snakemake runs the whole chain for you (see the main [README](../../README.md)).
 
-**Outputs:** inside the run folder. The per-scan maps stay on Berzelius; only the group maps and region tables are for figures.
+**Outputs:** inside the run folder. The per-scan maps are in `<run>/validation/visualization/occlusion_all_*/` and stay on Berzelius; the group maps and region tables go to `<run>/analysis/<set>/occlusion/` and are the ones for figures.

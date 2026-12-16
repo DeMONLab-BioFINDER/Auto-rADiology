@@ -26,6 +26,6 @@ Two drivers run them on a finished model:
 | [amyloid_negative_read_positive.py](amyloid_negative_read_positive.py) | The scans that are read positive but amyloid negative. | follow-up |
 | [discordant_summary_table.py](discordant_summary_table.py) | Collects the Model − / Read + results from the scripts above into one table. | follow-up |
 
-**Outputs:** `<run>/figures/` for the test set, `<run>/validation/figures_<set>/` for external sets. `analyze_reader_votes.py` writes to `<proj_path>/results/reader_votes/`.
+**Outputs:** `<run>/analysis/test/discordant/` for the held-out test set, `<run>/analysis/<set>/discordant/` for each external set (e.g. `avid`, `oasis`). `analyze_reader_votes.py` writes to `discordant/reader_votes/` there (out-of-fold votes: `<run>/analysis/oof/discordant/reader_votes/`).
 
 Some outputs list scan IDs. Those stay on Berzelius.

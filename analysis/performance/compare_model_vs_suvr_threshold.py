@@ -37,7 +37,7 @@ Is the model better than ALL FIVE regional SUVRs together? (all / CU / impaired)
                        for the read (0.5 = says nothing about the read) and a Kruskal-Wallis test across
                        sites (a small p would mean part of it follows site/scanner).
 
-Outputs (to <run_dir>/figures, next to the other visual-read figures):
+Outputs (to <run_dir>/analysis/<set>/performance):
     visual_read_model_vs_suvr_threshold.png  - ROC curves on the test scans (model vs Meta-temporal
                                                SUVR), with each rule's operating point; one panel
                                                per group
@@ -262,7 +262,7 @@ def make_figure(test: pd.DataFrame, thresholds: dict, rows: pd.DataFrame, out_pa
 def main():
     args = parse_args()
     run_dir = Path(args.run_dir).resolve()
-    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset)
+    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset, "performance")
     preds = pd.read_csv(preds_path)
     if "prob" not in preds.columns:
         raise ValueError(f"{preds_path} has no 'prob' column - is this a visual_read run?")

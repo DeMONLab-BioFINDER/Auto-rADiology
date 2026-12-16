@@ -132,9 +132,27 @@ DEMO=../data/demo_noOASIS.csv EXTS="OASIS_unseen AVID_unseen" bash sbatch_script
 EXT=OASIS_unseen sbatch sbatch_scripts/visual_read/analysis/run_discordant-followup.sh <run folder>   # once per external set
 ```
 
-The test set and each external set are analysed separately, never pooled. Figures go to `<run>/figures/`
-(test set) and `<run>/validation/figures_<set>/` (external sets). The analysis drivers list failed steps at the end
-instead of stopping.
+The test set and each external set are analysed separately, never pooled. The analysis drivers list failed steps at
+the end instead of stopping.
+
+### What's in a run folder
+
+```
+<run>/
+  RUN_INFO.txt, splits/, final_model/, evaluation/   training and held-out test predictions (run.py)
+  validation/External_validation_<set>_*.csv         external-set predictions (run_val.py)
+  validation/visualization/occlusion_all_*/          per-scan occlusion maps (stay on Berzelius)
+  analysis/
+    test/<topic>/       held-out test set; <topic> = the analysis/ folder of the script (performance, confidence,
+                        discordant, occlusion, voxelwise, dataset, viewers, ohbm2027)
+    avid/<topic>/       each external set by its short name (avid, oasis); outputs that put test and that set
+    oasis/<topic>/      side by side go here too
+    oof/discordant/     out-of-fold reader-vote analysis
+    case_review.html, split_review.html
+```
+
+Runs made before 16 Dec 2026 used `figures/` and `validation/figures_<set>/` instead; move them once with
+`python scripts/migrate_run_layout.py <run>` (dry run; add `--apply` to move).
 
 ## The regional SUVR model
 

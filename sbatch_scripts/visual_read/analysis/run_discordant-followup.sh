@@ -40,12 +40,10 @@ RUN_ARG="$1"
 if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results/$RUN_ARG"; fi
 [[ -d "$RUN" ]] || { echo "No such run folder: $RUN"; exit 1; }
 
-PROJ_RESULTS="${PROJ_RESULTS:-$(cd .. && pwd)/results}"
 DATA="${DATA:-$(cd .. && pwd)/data}"
 EXT="${EXT:-AVID_unseen}"
 ext=$(echo "${EXT%_unseen}" | tr '[:upper:]' '[:lower:]')
 MASKS="$DATA/masks"
-RUN_NAME=$(basename "$RUN")
 VIS="$RUN/validation/visualization"
 LOG="$RUN/discordant_followup_log_$(date +%Y%m%d_%H%M).txt"
 FAILED=()
@@ -56,16 +54,13 @@ step() {  # step "<name>" cmd args...
 }
 echo "Run: $RUN | test + $EXT" | tee "$LOG"
 
-# set: label | demo csv | votes csv | predictions dataset name | confidence/figures folder | asymmetry folder | occlusion folder
-# external-set figures live in validation/figures_<ext> (analysis/common/paths.py, external_figures_dir); older runs had them in
-# validation/figures: rename that folder once so old and new outputs end up together
-EXT_FIG="$RUN/validation/figures_$ext"
-if [[ ! -d "$EXT_FIG" && -d "$RUN/validation/figures" ]]; then
-  mv "$RUN/validation/figures" "$EXT_FIG" && echo "Renamed validation/figures -> figures_$ext (older run layout)" | tee -a "$LOG"
-fi
+# set: label | demo csv | votes csv | predictions dataset name | set's analysis folder | per-scan occlusion folder
+# Outputs of a set: <run>/analysis/<set>/<topic>/ (analysis/common/paths.py, analysis_dir). Runs made before 16 Dec 2026:
+# move their outputs into this layout once with scripts/migrate_run_layout.py.
+EXT_DIR="$RUN/analysis/$ext"
 SETS=(
-  "test|$DATA/demo.csv|$DATA/IDs_reads.csv|Gothenburg|$RUN/figures|$RUN/figures/asymmetry_test|$VIS/occlusion_all_logit_median_brain_mask4_ov0.5"
-  "$ext|$DATA/demo_${EXT}.csv|$DATA/AVIDIDs_reads.csv|$EXT|$EXT_FIG|$RUN/figures/asymmetry_$ext|$VIS/occlusion_all_${EXT}_logit_median_brain_mask4_ov0.5"
+  "test|$DATA/demo.csv|$DATA/IDs_reads.csv|Gothenburg|$RUN/analysis/test|$VIS/occlusion_all_logit_median_brain_mask4_ov0.5"
+  "$ext|$DATA/demo_${EXT}.csv|$DATA/AVIDIDs_reads.csv|$EXT|$EXT_DIR|$VIS/occlusion_all_${EXT}_logit_median_brain_mask4_ov0.5"
 )
 [[ "$EXT" == *AVID* ]] || SETS[1]="${SETS[1]/AVIDIDs_reads.csv/IDs_reads.csv}"  # a left-out cohort is in the pool file
 
@@ -89,9 +84,8 @@ step "0 regional SUVR test" python analysis/discordant/regional_suvr_by_group.py
 step "0 asymmetry test" python analysis/discordant/asymmetry_visual_read.py "$RUN" --set test --pkl_dir "$PKL_DIR" \
   --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" --demo_csv "$DATA/demo.csv"
 step "0 asymmetry $EXT" python analysis/discordant/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
-  --ext_demo_csv "$EXT_DEMO" --pkl_dir "$PKL_DIR" --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" \
-  --out_dir "$RUN/figures/asymmetry_$ext"
-# the per-dataset scripts write the external set's figures to validation/figures_<ext> themselves
+  --ext_demo_csv "$EXT_DEMO" --pkl_dir "$PKL_DIR" --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS"
+# the per-dataset scripts write the external set's outputs to <run>/analysis/<ext>/<topic> themselves
 step "0 visual-read plots $EXT" python analysis/performance/plot_visual_read_results.py "$RUN" "${A0[@]}"
 step "0 subgroups $EXT" python analysis/performance/analyze_subgroup_performance_visual_read.py "$RUN" "${A0[@]}"
 step "0 confidence $EXT" python analysis/confidence/analyze_model_confidence_visual_read.py "$RUN" "${A0[@]}"
@@ -100,31 +94,33 @@ step "0 patient characteristics $EXT" python analysis/discordant/read_positive_f
 step "0 regional SUVR $EXT" python analysis/discordant/regional_suvr_by_group.py "$RUN" "${A0[@]}"
 # regional SUVR, test and the external set side by side (the slide version)
 step "0 regional SUVR test + $EXT (one figure)" python analysis/discordant/regional_suvr_by_group.py \
-  --plot_from "Held-out test=$RUN/figures/regional_suvr_by_group_data.csv" "${EXT%_unseen}=$EXT_FIG/regional_suvr_by_group_data.csv" \
-  --out "$RUN/figures/regional_suvr_by_group_sets.png" --title "" --no_dots --no_note --ymax 2.6
+  --plot_from "Held-out test=$RUN/analysis/test/discordant/regional_suvr_by_group_data.csv" \
+  "${EXT%_unseen}=$EXT_DIR/discordant/regional_suvr_by_group_data.csv" \
+  --out "$EXT_DIR/discordant/regional_suvr_by_group_sets.png" --title "" --no_dots --no_note --ymax 2.6
 
 for S in "${SETS[@]}"; do
-  IFS="|" read -r label demo votes dataset fig asym occ <<< "$S"
+  IFS="|" read -r label demo votes dataset setdir occ <<< "$S"
   name="Held-out test"; [[ "$label" != test ]] && name="$EXT"
-  votes_out="$PROJ_RESULTS/reader_votes/${RUN_NAME}_${dataset}"
+  asym="$setdir/discordant/asymmetry"
+  conf="$setdir/confidence/visual_read_confidence_groups.csv"
+  shares="$setdir/occlusion/centaur_shares_per_scan.csv"
 
   [[ -f "$votes" ]] && step "1 reader votes $label" python analysis/discordant/analyze_reader_votes.py "$RUN" \
-    --votes "$votes" --dataset "$dataset" --demo_csv "$demo" --out_dir "$PROJ_RESULTS/reader_votes"
+    --votes "$votes" --dataset "$dataset" --demo_csv "$demo"
   if [[ -f "$occ/summary.csv" ]]; then
     step "2 occlusion group maps $label" python analysis/occlusion/occlusion_group_maps.py "$occ" --centaur_dir "$MASKS" \
       --atlas_dir "$DATA/atlases/lotter2025_mni_freesurfer" --label "$name"
   else
     echo "No merged occlusion folder $occ - step 2 skipped for $label" | tee -a "$LOG"; FAILED+=("occlusion $label")
   fi
-  step "4 summary table $label" python analysis/discordant/discordant_summary_table.py --figures "$fig" \
-    --asymmetry_tests "$asym/asymmetry_tests.csv" --votes_dir "$votes_out" --label "$name"
-  OCC_ARG=(); [[ -f "$occ/group_maps/centaur_shares_per_scan.csv" ]] && OCC_ARG=(--occlusion "$occ/group_maps/centaur_shares_per_scan.csv")
+  step "4 summary table $label" python analysis/discordant/discordant_summary_table.py --set_dir "$setdir" --label "$name"
+  OCC_ARG=(); [[ -f "$shares" ]] && OCC_ARG=(--occlusion "$shares")
   step "5 by confidence $label" python analysis/discordant/discordant_by_confidence.py \
-    --confidence "$fig/visual_read_confidence_groups.csv" --demo_csv "$demo" --votes "$votes" \
-    --asymmetry "$asym/asymmetry_per_scan.csv" "${OCC_ARG[@]}" --label "$name" --out_dir "$fig/discordant_by_confidence"
+    --confidence "$conf" --demo_csv "$demo" --votes "$votes" \
+    --asymmetry "$asym/asymmetry_per_scan.csv" "${OCC_ARG[@]}" --label "$name"
   step "6 amyloid-negative Read + $label" python analysis/discordant/amyloid_negative_read_positive.py \
-    --confidence "$fig/visual_read_confidence_groups.csv" --demo_csv "$demo" --votes "$votes" \
-    --asymmetry "$asym/asymmetry_per_scan.csv" "${OCC_ARG[@]}" --label "$name" --out_dir "$fig/amyloid_negative_read_positive"
+    --confidence "$conf" --demo_csv "$demo" --votes "$votes" \
+    --asymmetry "$asym/asymmetry_per_scan.csv" "${OCC_ARG[@]}" --label "$name"
 done
 
 echo -e "\n================ done ================" | tee -a "$LOG"

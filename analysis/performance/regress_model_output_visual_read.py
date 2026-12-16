@@ -28,7 +28,7 @@ reported variables (age, sex, diagnosis, extra variable). Exploratory.
 Usage:
     python analysis/performance/regress_model_output_visual_read.py <final_run_dir> [--sets test avid] \\
         [--demo_csv ../data/demo.csv] [--ext_demo_csv ../data/demo_AVID_unseen.csv]
-Outputs (<run_dir>/figures/regressions/, no IDs): regressions_<set>.csv (every coefficient), regressions_<set>.png
+Outputs (<run_dir>/analysis/<set>/performance/regressions/, the external set's folder when it is included; no IDs): regressions_<set>.csv (every coefficient), regressions_<set>.png
 """
 import argparse
 import warnings
@@ -42,7 +42,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 from statsmodels.stats.multitest import multipletests
 
-from analysis.common.paths import find_demo_csv, resolve_path, PROJ, REPO
+from analysis.common.paths import analysis_dir, find_demo_csv, resolve_path, set_folder, PROJ, REPO
 from analysis.common.style import external_name
 from analysis.common.subgroups import add_subgroup_columns
 
@@ -222,7 +222,7 @@ def figure_odds(t: pd.DataFrame, title: str, out: Path):
 def main():
     args = parse_args()
     run = Path(args.run_dir).resolve()
-    out = Path(args.out_dir) if args.out_dir else run / "figures" / "regressions"
+    out = Path(args.out_dir) if args.out_dir else analysis_dir(run, "test" if "avid" not in args.sets else set_folder(args.ext_dataset), "performance") / "regressions"
     out.mkdir(parents=True, exist_ok=True)
     names = {"test": "Held-out test", "avid": external_name(args.ext_dataset)}
     for which in args.sets:

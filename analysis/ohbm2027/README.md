@@ -41,27 +41,27 @@ gives `figure1_oasis.png`.
 ## Where each part of the abstract comes from
 
 `<run>` = the run folder above.
-- **Test-set** files: `<run>/figures/`.
-- **OASIS-3** files: `<run>/validation/figures_oasis/`, except the performance summary (`<run>/figures/performance_summary_oasis/`) and Figure 1 (`<run>/figures/ohbm/`).
+- **Test-set** files: `<run>/analysis/test/<topic>/` (topic = the script's folder, e.g. `performance`, `discordant`).
+- **OASIS-3** files: `<run>/analysis/oasis/<topic>/`. Files that show test and OASIS-3 side by side (e.g. Figure 1) are there too.
 - `--sets avid` and the row `avid` in the tables mean "the external set" (here OASIS-3): the scripts use the name
   `avid` for any external set.
-- **Occlusion** files: test in `<run>/validation/visualization/occlusion_all_logit_median_brain_mask4_ov0.5/group_maps/`; OASIS-3 in the `occlusion_all_OASIS_unseen_...` folder next to it.
+- **Occlusion** files: `<run>/analysis/test/occlusion/` and `<run>/analysis/oasis/occlusion/` (the per-scan maps stay in `<run>/validation/visualization/occlusion_all_*/`).
 
 | In the abstract | Script | File, columns |
 | --- | --- | --- |
-| **Figure 1** | `ohbm2027/ohbm_figure1.py <run> --sets avid --ext_dataset OASIS_unseen --ext_demo_csv ../data/demo_OASIS_unseen.csv` | `<run>/figures/ohbm/figure1_oasis.png`; panel C's numbers in `figure1_oasis_numbers.csv` |
-| **Figure 2** | `ohbm2027/ohbm_figure_occlusion.py --with_shares --outlines universal --tau_min 0.25` | `<run>/figures/ohbm/figure_occlusion.png` |
-| n per cohort (1,865 training cohorts; OASIS-3 414) | `dataset/describe_dataset.py` | `<proj>/results/dataset_description*/` |
-| AUC with 95% CI, κ (test 0.96, κ 0.81; OASIS-3 0.99, κ 0.87) | `performance/performance_summary_visual_read.py` | `performance_summary.csv`: `auc`, `auc_lo`, `auc_hi`, `kappa` (OASIS-3: row `avid` in `performance_summary_oasis/`) |
+| **Figure 1** | `ohbm2027/ohbm_figure1.py <run> --sets avid --ext_dataset OASIS_unseen --ext_demo_csv ../data/demo_OASIS_unseen.csv` | `<run>/analysis/oasis/ohbm2027/figure1_oasis.png`; panel C's numbers in `figure1_oasis_numbers.csv` |
+| **Figure 2** | `ohbm2027/ohbm_figure_occlusion.py --with_shares --outlines universal --tau_min 0.25` | `<run>/analysis/oasis/ohbm2027/figure_occlusion.png` |
+| n per cohort (1,865 training cohorts; OASIS-3 414) | `dataset/describe_dataset.py` | `<run>/analysis/<set>/dataset/dataset_description/` (before 16 Dec 2026: `<proj>/results/dataset_description*/`) |
+| AUC with 95% CI, κ (test 0.96, κ 0.81; OASIS-3 0.99, κ 0.87) | `performance/performance_summary_visual_read.py` | `performance_summary.csv`: `auc`, `auc_lo`, `auc_hi`, `kappa` (in `performance/performance_summary/`; OASIS-3: row `avid` in the oasis folder's copy) |
 | AUC difference, model minus Meta Temporal SUVR (0.05; 0.06) | `performance/performance_summary_visual_read.py` | `performance_summary.csv`: `auc_model_minus_suvr`, `auc_diff_lo`, `auc_diff_hi`. `visual_read_model_vs_suvr_threshold.csv` (`auc_diff`) has the same difference from its own bootstrap; both round to the abstract's values |
 | Positive agreement, model vs threshold (76% vs 73%, p=0.66; 84% vs 75%, p=0.18) | `performance/compare_model_vs_suvr_threshold.py` | `visual_read_model_vs_suvr_threshold.csv`, region MetaTemporal, group All, rules `Model` and `CTRz 2`: `sensitivity`, `mcnemar_p_sensitivity` |
 | Read-negative scans called positive (2 vs 8, p=0.07; 3 vs 23, p<0.001) | same | same rows: (1 − `specificity`) × the number of read-negative scans (test 268, OASIS-3 363), `mcnemar_p_specificity` |
-| Borderline scans, CenTauRz 1–3 (95% vs 72%, p<0.001; test 85% vs 78%, p=0.18) | `ohbm2027/ohbm_figure1.py` | `<run>/figures/ohbm/figure1_oasis_borderline_test.csv` and `figure1_borderline_test.csv`, band `primary: CenTauRz 1-3`: `model`, `cutoff`, `mcnemar_p` |
+| Borderline scans, CenTauRz 1–3 (95% vs 72%, p<0.001; test 85% vs 78%, p=0.18) | `ohbm2027/ohbm_figure1.py` | `<run>/analysis/oasis/ohbm2027/figure1_oasis_borderline_test.csv` and `<run>/analysis/test/ohbm2027/figure1_borderline_test.csv`, band `primary: CenTauRz 1-3`: `model`, `cutoff`, `mcnemar_p` |
 | Discordant counts (25/27 Model − / Read +; 8/11) | `performance/performance_summary_visual_read.py` | `performance_summary.csv`: `Model - / Read +`, `Model + / Read -` |
 | Regional SUVR of discordant scans (Fig. 1D) | `ohbm2027/ohbm_figure1.py` (numbers also from `discordant/regional_suvr_by_group.py`) | `regional_suvr_by_group.csv` |
 | Odds ratios: amyloid, APOE ε4, cognitively impaired (test 0.06, 0.23, 0.18; OASIS-3 0.09, 0.12, 0.11) | `discordant/plot_discordant_findings.py` | `visual_read_discordant_effect_sizes.csv`, comparison `Model − / Read + vs Model + / Read +`, characteristics `Amyloid positive`, `APOE ε4 carrier`, `MCI or dementia (vs CU)` (= "cognitively impaired"): `odds_ratio`, `ci_lo`, `ci_hi`, `fisher_p` |
-| Amyloid-negative read-positive scans (Fig. 1E) | `ohbm2027/ohbm_figure1.py` (details: `discordant/amyloid_negative_read_positive.py`) | `<run>/figures/amyloid_negative_read_positive/` |
-| Evidence share per CenTauR ROI, concordant positive vs negative (p<0.001; Fig. 2B) | `occlusion/occlusion_group_maps.py` | `group_maps/centaur_shares_by_group.csv` (medians per group; `volume share` row = the ROI's share of the cortex), `centaur_share_tests.csv`, comparison `TP vs TN` (TP = Model + / Read +, TN = Model − / Read −) |
+| Amyloid-negative read-positive scans (Fig. 1E) | `ohbm2027/ohbm_figure1.py` (details: `discordant/amyloid_negative_read_positive.py`) | `<run>/analysis/<set>/discordant/amyloid_negative_read_positive/` |
+| Evidence share per CenTauR ROI, concordant positive vs negative (p<0.001; Fig. 2B) | `occlusion/occlusion_group_maps.py` | `occlusion/centaur_shares_by_group.csv` (medians per group; `volume share` row = the ROI's share of the cortex), `centaur_share_tests.csv`, comparison `TP vs TN` (TP = Model + / Read +, TN = Model − / Read −) |
 
 ### Checked against the real results
 

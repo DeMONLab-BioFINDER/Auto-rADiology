@@ -10,16 +10,16 @@
   A  Group-average occlusion maps (log-odds; yellow = supports a positive call, blue = supports a negative call; the per-scan
      occlusion colours, OCC_CMAP from occlusion_group_maps.py) for
      Model + / Read + and Model − / Read − scans of the held-out test set, axial slices, with the
-     CenTauR meta temporal region outlined only with --meta_mask (no outline by default). From <occlusion folder>/group_maps/group_mean_{TP,FN,TN}.nii.gz
+     CenTauR meta temporal region outlined only with --meta_mask (no outline by default). From <run>/analysis/<set>/occlusion/group_mean_{TP,FN,TN}.nii.gz
      (occlusion_group_maps.py); one colour scale for all three rows.
   B  (--with_shares, poster version) Share of each scan's positive evidence in the cortex that lies in each CenTauR region (median per group),
      next to the region's share of the cortex volume (black line = what its size alone would give), for the
-     held-out test set and the left-out cohort. From group_maps/centaur_shares_by_group.csv. The meta temporal
+     held-out test set and the left-out cohort. From <run>/analysis/<set>/occlusion/centaur_shares_by_group.csv. The meta temporal
      and temporoparietal masks overlap, so the shares do not add up to 100%.
 
 Usage:
     python analysis/ohbm2027/ohbm_figure_occlusion.py <final_run_dir> [--ext OASIS] [--meta_mask <data>/masks/Meta_CenTauR.nii.gz]
-Saves <run>/figures/ohbm/figure_occlusion.png (1000 px wide).
+Saves <run>/analysis/<left-out cohort>/ohbm2027/figure_occlusion.png (1000 px wide; test and the cohort side by side).
 """
 import argparse
 import warnings
@@ -39,6 +39,7 @@ from PIL import Image
 
 from analysis.occlusion.occlusion_group_maps import FADE, OCC_CMAP  # same colours and fade as the per-scan and group occlusion maps
 from analysis.common.style import CUSTOM_PALETTE
+from analysis.common.paths import analysis_dir
 
 TITLE, LABEL, TICK, LEGEND = 12, 11, 9.5, 9.5  # as ohbm_figure1.py
 WIDTH_PX = 1000
@@ -83,8 +84,7 @@ def parse_args():
 
 
 def occlusion_dir(run: Path, ext: str | None) -> Path:
-    tag = "" if ext is None else f"{ext}_unseen_"
-    return run / f"validation/visualization/occlusion_all_{tag}logit_median_brain_mask4_ov0.5/group_maps"
+    return analysis_dir(run, "test" if ext is None else ext.lower(), "occlusion")   # occlusion_group_maps.py
 
 
 def load_mask(path: Path, target) -> nib.Nifti1Image:
@@ -268,7 +268,7 @@ def main():
         name = f"figure_occlusion_z{'_'.join(str(z) for z in CUTS)}.png"
     run = Path(args.run_dir)
     ext_label = args.ext_label or {"OASIS": "OASIS-3"}.get(args.ext, args.ext)
-    out = run / "figures" / "ohbm"
+    out = analysis_dir(run, args.ext.lower(), "ohbm2027")   # test next to the left-out cohort: with the external set
     out.mkdir(parents=True, exist_ok=True)
 
     test_dir = occlusion_dir(run, None)

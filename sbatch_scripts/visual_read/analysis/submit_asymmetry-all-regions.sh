@@ -42,8 +42,8 @@ COMMON=(--pkl_dir "$PKL_DIR" --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --cent
 
 echo "================ asymmetry test ================"
 python analysis/discordant/asymmetry_visual_read.py "$RUN" --set test --demo_csv "$DATA/demo.csv" "${COMMON[@]}" \
-  --out_dir "$RUN/figures/asymmetry_allregions_test"
+  --out_dir "$RUN/analysis/test/discordant/asymmetry_allregions"
 echo "================ asymmetry $EXT ================"
 python analysis/discordant/asymmetry_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" --ext_demo_csv "$DATA/demo_${EXT}.csv" \
-  "${COMMON[@]}" --out_dir "$RUN/figures/asymmetry_allregions_$ext"
-echo "Done: $RUN/figures/asymmetry_allregions_{test,$ext}"
+  "${COMMON[@]}" --out_dir "$RUN/analysis/$ext/discordant/asymmetry_allregions"
+echo "Done: $RUN/analysis/{test,$ext}/discordant/asymmetry_allregions"

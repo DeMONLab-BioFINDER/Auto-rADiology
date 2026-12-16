@@ -12,4 +12,4 @@ The cut-offs for "sure" and "unsure" were fixed before looking at the results.
 
 **Run by:** [run_visual-read-analysis.sh](../../sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh) (and again by run_discordant-followup.sh).
 
-**Outputs:** `<run>/figures/` for the test set, `<run>/validation/figures_<set>/` for external sets.
+**Outputs:** `<run>/analysis/test/confidence/` for the held-out test set, `<run>/analysis/<set>/confidence/` for each external set (e.g. `avid`, `oasis`).

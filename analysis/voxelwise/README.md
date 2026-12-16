@@ -21,6 +21,6 @@ sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-stats.sh <final_run
 **Outputs:**
 
 - `voxelwise_visual_read.py` writes to `<proj_path>/results/voxelwise/`.
-- The statistics go into the run folder: `<run>/figures/voxelwise_stats_<set>/` and `<run>/figures/voxelwise_discordant_<set>/`.
+- The statistics go into the run folder: `<run>/analysis/<set>/voxelwise/voxelwise_stats/` and `<run>/analysis/<set>/voxelwise/voxelwise_discordant/`.
 
 To look at a difference map in 3D in the browser, see [viewers/](../viewers/README.md).

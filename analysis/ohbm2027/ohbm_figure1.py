@@ -32,7 +32,7 @@ Usage:
         --ext_demo_csv ../data/demo_AVID_unseen.csv
     (--sets avid: the same figure for the external set --ext_dataset, e.g. figure1_avid.png / figure1_oasis.png;
      --sets test avid: both, figure1_with_<ext>.png)
-Outputs (<run_dir>/figures/ohbm/, no IDs): figure1[_avid].png, <figure>_numbers.csv, <figure>_borderline_test.csv
+Outputs (<run_dir>/analysis/<set>/ohbm2027/, no IDs; with --sets avid, the external set's folder): figure1[_avid].png, <figure>_numbers.csv, <figure>_borderline_test.csv
 """
 import argparse
 from pathlib import Path
@@ -51,7 +51,7 @@ from sklearn.metrics import cohen_kappa_score, roc_auc_score, roc_curve
 from statsmodels.stats.contingency_tables import mcnemar
 
 from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS
-from analysis.common.paths import find_demo_csv, resolve_path
+from analysis.common.paths import analysis_dir, find_demo_csv, resolve_path, set_folder
 from analysis.common.stats import wilson_interval
 from analysis.common.style import CONFUSION_CATEGORY_PALETTE, CUSTOM_PALETTE, external_name
 from analysis.performance.regress_model_output_visual_read import find_ext_demo
@@ -403,7 +403,7 @@ def borderline_tests(d: pd.DataFrame) -> list[dict]:
 def main():
     args = parse_args()
     run = Path(args.run_dir).resolve()
-    out = Path(args.out_dir) if args.out_dir else run / "figures" / "ohbm"
+    out = Path(args.out_dir) if args.out_dir else analysis_dir(run, "test" if "avid" not in args.sets else set_folder(args.ext_dataset), "ohbm2027")
     out.mkdir(parents=True, exist_ok=True)
     global REGION, CUTOFF, EXT, PLAIN_LEGEND
     PLAIN_LEGEND = args.plain_legend

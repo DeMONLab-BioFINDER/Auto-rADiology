@@ -38,7 +38,7 @@ scans, for all of them and for ε4 carriers and the older half (age split for th
 difference is in SD units of that region in the Model − scans, so regions on different scales compare.
 Model + scans have more tau everywhere, so the question is which regions are *disproportionately* higher.
 
-Outputs (to <run_dir>/figures):
+Outputs (to <run_dir>/analysis/<set>/discordant):
     visual_read_errors_at_same_suvr.csv  - every check x variant: n, disagreements, odds ratio [95% CI], p
     visual_read_errors_at_same_suvr.png  - main analysis: probability the model disagrees vs Meta-temporal SUVR,
                                            one fitted curve per group (curves on top of each other =
@@ -333,7 +333,7 @@ def make_forest_figure(table: pd.DataFrame, out_path: Path):
 def main():
     args = parse_args()
     run_dir = Path(args.run_dir).resolve()
-    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset)
+    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset, "discordant")
     preds = pd.read_csv(preds_path)[["ID_ind", "y", "pred"]].apply(pd.to_numeric, errors="coerce").dropna()
     demo_path = resolve_path(args.demo_csv, find_demo_csv)
     if demo_path is None:

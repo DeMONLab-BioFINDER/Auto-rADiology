@@ -70,7 +70,7 @@ rule all:
     input:
         f"{FLAGS}/analysis.done",
         [f"{FLAGS}/group_maps_{s}.done" for s in SETS],
-        [f"{RUN}/figures/voxelwise_stats_{label(s)}/summary.csv" for s in SETS],
+        [f"{RUN}/analysis/{label(s)}/voxelwise/voxelwise_stats/summary.csv" for s in SETS],
 
 
 include: "rules/training.smk"

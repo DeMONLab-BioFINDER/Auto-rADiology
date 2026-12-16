@@ -19,11 +19,10 @@ Rows (read + scans only; Model + / Read - scans are too few for tests and are de
 Odds ratios below 1 = less often Model - (e.g. amyloid positive scans are less often Model - / Read +).
 
 Usage:
-    python analysis/discordant/discordant_summary_table.py --figures <run>/figures \
-        [--asymmetry_tests <run>/figures/asymmetry/asymmetry_tests.csv] [--votes_dir <reader_votes/<run>_Gothenburg>] \
-        [--label "Held-out test"] [--out <file.csv>]
-    For AVID: --figures <run>/validation/figures_avid (older runs: validation/figures) and the AVID asymmetry / votes outputs.
-Output (no IDs): discordant_summary_table.csv in --figures (or --out).
+    python analysis/discordant/discordant_summary_table.py --set_dir <run>/analysis/test [--label "Held-out test"] [--out <file.csv>]
+    For AVID: --set_dir <run>/analysis/avid. Reads confidence/, performance/ and discordant/ (incl. asymmetry/ and
+    reader_votes/) of that set; --asymmetry_tests and --votes_dir point elsewhere if needed.
+Output (no IDs): <set_dir>/discordant/discordant_summary_table.csv (or --out).
 """
 import argparse
 from pathlib import Path
@@ -37,9 +36,11 @@ MAIN = "Meta-temporal (main)"
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--figures", required=True, help="Folder with the set's visual_read_*.csv outputs.")
-    p.add_argument("--asymmetry_tests", default=None, help="asymmetry_tests.csv of the same set (optional).")
-    p.add_argument("--votes_dir", default=None, help="analyze_reader_votes.py output folder of the same set (optional).")
+    p.add_argument("--set_dir", required=True, help="The set's analysis folder, <run>/analysis/<set>.")
+    p.add_argument("--asymmetry_tests", default=None,
+                   help="asymmetry_tests.csv of the same set (default <set_dir>/discordant/asymmetry/asymmetry_tests.csv).")
+    p.add_argument("--votes_dir", default=None,
+                   help="analyze_reader_votes.py output folder of the same set (default <set_dir>/discordant/reader_votes).")
     p.add_argument("--label", default="")
     p.add_argument("--out", default=None)
     return p.parse_args()
@@ -59,8 +60,8 @@ def read_csv(path: Path):
     return pd.read_csv(path) if path and path.exists() else None
 
 
-def suvr_row(fig: Path) -> dict | None:
-    conf = read_csv(fig / "visual_read_confidence_groups.csv")
+def suvr_row(set_dir: Path) -> dict | None:
+    conf = read_csv(set_dir / "confidence" / "visual_read_confidence_groups.csv")
     if conf is None or "MetaTemporal_SUVR" not in conf:
         return None
     rp = conf[conf["y"] == 1]
@@ -72,9 +73,10 @@ def suvr_row(fig: Path) -> dict | None:
             "same tau p": "", "source": "visual_read_confidence_groups.csv (Mann-Whitney computed here)"}
 
 
-def subgroup_rows(fig: Path) -> list[dict]:
-    tests, perf = read_csv(fig / "visual_read_subgroup_tests.csv"), read_csv(fig / "visual_read_subgroup_performance.csv")
-    same = read_csv(fig / "visual_read_errors_at_same_suvr.csv")
+def subgroup_rows(set_dir: Path) -> list[dict]:
+    perf_dir = set_dir / "performance"
+    tests, perf = read_csv(perf_dir / "visual_read_subgroup_tests.csv"), read_csv(perf_dir / "visual_read_subgroup_performance.csv")
+    same = read_csv(set_dir / "discordant" / "visual_read_errors_at_same_suvr.csv")
     if tests is None:
         return []
     rows = []
@@ -157,15 +159,17 @@ def grade_row(votes_dir: Path | None) -> dict | None:
 
 def main():
     args = parse_args()
-    fig = Path(args.figures)
-    rows = [suvr_row(fig), *subgroup_rows(fig), asymmetry_row(Path(args.asymmetry_tests) if args.asymmetry_tests else None),
-            grade_row(Path(args.votes_dir) if args.votes_dir else None)]
+    set_dir = Path(args.set_dir)
+    asym = Path(args.asymmetry_tests) if args.asymmetry_tests else set_dir / "discordant" / "asymmetry" / "asymmetry_tests.csv"
+    votes = Path(args.votes_dir) if args.votes_dir else set_dir / "discordant" / "reader_votes"
+    rows = [suvr_row(set_dir), *subgroup_rows(set_dir), asymmetry_row(asym if asym.exists() else None),
+            grade_row(votes if votes.exists() else None)]
     table = pd.DataFrame([r for r in rows if r])
     if table.empty:
-        raise SystemExit(f"No inputs found in {fig}")
-    out = Path(args.out) if args.out else fig / "discordant_summary_table.csv"
+        raise SystemExit(f"No inputs found in {set_dir}")
+    out = Path(args.out) if args.out else set_dir / "discordant" / "discordant_summary_table.csv"
     table.to_csv(out, index=False)
-    print(f"{args.label or fig}: Model − / Read + vs Model + / Read + (read + scans)")
+    print(f"{args.label or set_dir}: Model − / Read + vs Model + / Read + (read + scans)")
     with pd.option_context("display.width", 250, "display.max_colwidth", 70):
         print(table.drop(columns="source").to_string(index=False))
     print(f"\nSaved {out}")

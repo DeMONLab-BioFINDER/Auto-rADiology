@@ -18,9 +18,9 @@ called negative / positive as the comparison.
 
 Usage:
     python analysis/discordant/amyloid_negative_read_positive.py \
-        --confidence <run>/figures/visual_read_confidence_groups.csv --demo_csv <demo.csv> \
-        [--votes IDs_reads.csv] [--asymmetry <run>/figures/asymmetry_test/asymmetry_per_scan.csv] \
-        [--occlusion <occlusion folder>/group_maps/centaur_shares_per_scan.csv] [--label "Held-out test"] [--out_dir ...]
+        --confidence <run>/analysis/test/confidence/visual_read_confidence_groups.csv --demo_csv <demo.csv> \
+        [--votes IDs_reads.csv] [--asymmetry <run>/analysis/test/discordant/asymmetry/asymmetry_per_scan.csv] \
+        [--occlusion <run>/analysis/<set>/occlusion/centaur_shares_per_scan.csv] [--label "Held-out test"] [--out_dir ...]
 Outputs (default: next to the confidence csv, amyloid_negative_read_positive/):
     group_summary.csv           per group: n and medians / percentages (no IDs)
     fig_centiloid.png           Centiloid of every Read + scan by amyloid status and model call, 24 CL cut-off marked
@@ -178,9 +178,9 @@ def fig_profile(d: pd.DataFrame, label: str, out: Path):
 def main():
     args = parse_args()
     d = load(args)
-    out = Path(args.out_dir) if args.out_dir else Path(args.confidence).parent / "amyloid_negative_read_positive"
+    out = Path(args.out_dir) if args.out_dir else Path(args.confidence).parent.parent / "discordant" / "amyloid_negative_read_positive"   # <run>/analysis/<set>/discordant
     out.mkdir(parents=True, exist_ok=True)
-    label = args.label or Path(args.confidence).parent.name
+    label = args.label or Path(args.confidence).parent.parent.name
 
     table = summary(d)
     table.to_csv(out / "group_summary.csv", index=False)

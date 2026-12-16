@@ -12,7 +12,7 @@ Usage:
     python analysis/discordant/regional_suvr_by_group.py <run_dir> --demo_csv <demo.csv> [--dataset AVID_unseen]
     # both sets side by side, from the data csvs (local is fine, no IDs):
     python analysis/discordant/regional_suvr_by_group.py --plot_from "held-out test=<test data csv>" "AVID=<avid data csv>" --out fig.png
-Outputs (no IDs), next to the run's other figures (validation/figures_<set> for an external set): regional_suvr_by_group.csv,
+Outputs (no IDs), in <run>/analysis/<set>/discordant/: regional_suvr_by_group.csv,
     regional_suvr_by_group.png, regional_suvr_by_group_data.csv (group + the four region SUVRs per scan, for --plot_from)
 """
 import argparse
@@ -115,7 +115,7 @@ def main():
         return
     if not args.run_dir:
         p.error("run_dir is required unless --plot_from is given")
-    preds_path, out_dir = resolve_predictions_csv(Path(args.run_dir).resolve(), args.dataset)
+    preds_path, out_dir = resolve_predictions_csv(Path(args.run_dir).resolve(), args.dataset, "discordant")
     preds = pd.read_csv(preds_path)[["ID_ind", "y", "pred"]].apply(pd.to_numeric, errors="coerce").dropna()
     demo_path = resolve_path(args.demo_csv, find_demo_csv)
     if demo_path is None:

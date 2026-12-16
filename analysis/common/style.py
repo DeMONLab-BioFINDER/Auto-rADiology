@@ -28,9 +28,13 @@ FIGURE_SET_LABEL = ""  # data set named in figure titles ("held-out test" / "AVI
 
 
 def set_figure_set(out_dir, dataset: str) -> str:
-    """Name the data set for figure titles from where the figures go: <run>/validation/figures_<set> = external set."""
+    """Name the data set for figure titles from where the figures go: <run>/analysis/<set>/... with a set other than
+    test = external set (older layout: <run>/validation/figures_<set>)."""
     global FIGURE_SET_LABEL
-    FIGURE_SET_LABEL = external_name(dataset) if "validation" in Path(out_dir).parts else "held-out test"
+    parts = Path(out_dir).parts
+    idx = [i for i, p in enumerate(parts[:-1]) if p == "analysis"]
+    external = parts[idx[-1] + 1] != "test" if idx else "validation" in parts
+    FIGURE_SET_LABEL = external_name(dataset) if external else "held-out test"
     return FIGURE_SET_LABEL
 
 

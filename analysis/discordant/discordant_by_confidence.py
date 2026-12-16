@@ -20,9 +20,9 @@ Joined per scan (each optional except the confidence and demographics files):
 
 Usage:
     python analysis/discordant/discordant_by_confidence.py \
-        --confidence <run>/figures/visual_read_confidence_groups.csv --demo_csv <demo.csv> \
-        [--votes IDs_reads.csv] [--asymmetry <run>/figures/asymmetry/asymmetry_per_scan.csv] \
-        [--occlusion <occlusion folder>/group_maps/centaur_shares_per_scan.csv] [--label "Held-out test"] [--out_dir ...]
+        --confidence <run>/analysis/test/confidence/visual_read_confidence_groups.csv --demo_csv <demo.csv> \
+        [--votes IDs_reads.csv] [--asymmetry <run>/analysis/test/discordant/asymmetry/asymmetry_per_scan.csv] \
+        [--occlusion <run>/analysis/<set>/occlusion/centaur_shares_per_scan.csv] [--label "Held-out test"] [--out_dir ...]
 Outputs (default: next to the confidence csv, discordant_by_confidence/):
     counts.csv        direction x confidence band (no IDs)
     band_profile.csv  per direction x band: n and simple summaries (no IDs)
@@ -142,7 +142,7 @@ def profile(d: pd.DataFrame) -> pd.DataFrame:
 def main():
     args = parse_args()
     d = load_cases(args)
-    out = Path(args.out_dir) if args.out_dir else Path(args.confidence).parent / "discordant_by_confidence"
+    out = Path(args.out_dir) if args.out_dir else Path(args.confidence).parent.parent / "discordant" / "discordant_by_confidence"   # <run>/analysis/<set>/discordant
     out.mkdir(parents=True, exist_ok=True)
 
     counts = (pd.crosstab(d["direction"], d["band"]).reindex(index=DIRECTIONS, columns=BANDS, fill_value=0))

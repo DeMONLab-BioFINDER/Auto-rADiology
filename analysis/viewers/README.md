@@ -15,4 +15,6 @@ python analysis/viewers/make_niivue_viewer.py \
     --out <folder>/niivue_difference.html
 ```
 
+`submit_case-viewers.sh` writes the case pages to `<run>/analysis/<set>/viewers/{discordant,split}/` and the review pages to `<run>/analysis/case_review.html` and `split_review.html`.
+
 The case pages contain individual scans. Open them on Berzelius (Firefox in ThinLinc) and don't copy them off the cluster.

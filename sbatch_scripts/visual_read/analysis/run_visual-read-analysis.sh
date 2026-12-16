@@ -14,9 +14,8 @@
 #   DATA      folder with demo_<external set>.csv, the reader-vote files and masks/ (default ../data)
 #   PKL_DIR   original MNI images, for the asymmetry analysis (default the shared tau_T1MNI folder)
 #
-# Outputs: <run>/figures/... (test set); per external set <ext>: <run>/validation/figures_<ext>/ and
-# <run>/figures/<analysis>_<ext>/; <proj_path>/results/dataset_description[_<ext>], excluded_regions,
-# reader_votes. Log of everything: <run>/analysis_log_<date>.txt
+# Outputs: <run>/analysis/<set>/<topic>/, set = test or the external set (avid, oasis), topic = the analysis/ folder of
+# the script (performance, confidence, discordant, dataset, ohbm2027). Log of everything: <run>/analysis_log_<date>.txt
 # Not here (long jobs of their own): occlusion maps (submit_occlusion-all.sh, then merge_occlusion_chunks.py
 # and occlusion_group_maps.py) and voxelwise statistics (submit_voxelwise-stats.sh).
 # The Snakemake workflow (workflow/) runs all of it, from training onwards.
@@ -40,7 +39,6 @@ if [[ -z "$RUN_ARG" ]]; then echo "Usage: bash sbatch_scripts/visual_read/analys
 # relative folder names resolve under <proj_path>/results, like the sbatch scripts
 if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results/$RUN_ARG"; fi
 [[ -d "$RUN" ]] || { echo "No such run folder: $RUN"; exit 1; }
-PROJ_RESULTS="${PROJ_RESULTS:-$(cd .. && pwd)/results}"
 DATA="${DATA:-$(cd .. && pwd)/data}"
 first_existing() { for f in "$@"; do [[ -f "$f" ]] && { echo "$f"; return; }; done; echo "$1"; }
 DEMO="${DEMO:-$(first_existing data/demo.csv "$DATA/demo.csv")}"
@@ -68,7 +66,8 @@ echo "Demographics: $DEMO (test); external sets: ${EXTS:-none}" | tee -a "$LOG"
 # ---- held-out test set
 T=(--dataset Gothenburg --demo_csv "$DEMO")
 step "A test: performance summary" python analysis/performance/performance_summary_visual_read.py "$RUN" --sets test --demo_csv "$DEMO"
-step "F dataset description" python analysis/dataset/describe_dataset.py --demo_csv "$DEMO" --run_dir "$RUN"
+step "F dataset description" python analysis/dataset/describe_dataset.py --demo_csv "$DEMO" --run_dir "$RUN" \
+  --out_dir "$RUN/analysis/test/dataset/dataset_description"
 step "A test: per site" python analysis/performance/site_breakdown_visual_read.py "$RUN" "${T[@]}"
 step "A test: vs SUVR threshold" python analysis/performance/compare_model_vs_suvr_threshold.py "$RUN" "${T[@]}"
 step "B test: confidence and calibration" python analysis/confidence/analyze_model_confidence_visual_read.py "$RUN" "${T[@]}"
@@ -79,7 +78,7 @@ step "C test: subgroups" python analysis/performance/analyze_subgroup_performanc
 step "C test: same-SUVR check" python analysis/discordant/analyze_errors_at_same_suvr.py "$RUN" "${T[@]}"
 step "C test: regressions" python analysis/performance/regress_model_output_visual_read.py "$RUN" --sets test --demo_csv "$DEMO"
 step "region rule test" python analysis/dataset/check_excluded_regions.py "$RUN" --labels "$LABEL" --sets test --demo_csv "$DEMO" \
-  --out_dir "$PROJ_RESULTS/excluded_regions"
+  --out_dir "$RUN/analysis/test/dataset/excluded_regions"
 if [[ -f "$DATA/IDs_reads.csv" ]]; then
   step "reader votes test" python analysis/discordant/analyze_reader_votes.py "$RUN" --votes "$DATA/IDs_reads.csv" --demo_csv "$DEMO"
 fi
@@ -95,13 +94,13 @@ for EXT in $EXTS; do
   if [[ ! -f "$EXT_DEMO" ]]; then
     echo "No $EXT_DEMO: $EXT skipped" | tee -a "$LOG"; FAILED+=("$EXT (no demographics)"); continue
   fi
-  # the per-dataset scripts write this set's figures to <run>/validation/figures_<ext> themselves
+  # the per-dataset scripts write this set's outputs to <run>/analysis/<ext>/<topic> themselves
   A=(--dataset "$EXT" --demo_csv "$EXT_DEMO")
   X=(--ext_dataset "$EXT" --ext_demo_csv "$EXT_DEMO")
   step "A $EXT: performance summary (next to test)" python analysis/performance/performance_summary_visual_read.py "$RUN" \
-    --sets test avid --demo_csv "$DEMO" "${X[@]}" --out_dir "$RUN/figures/performance_summary_$ext"
+    --sets test avid --demo_csv "$DEMO" "${X[@]}" --out_dir "$RUN/analysis/$ext/performance/performance_summary"
   step "F $EXT dataset description" python analysis/dataset/describe_dataset.py --demo_csv "$EXT_DEMO" \
-    --out_dir "$PROJ_RESULTS/dataset_description_$ext"
+    --out_dir "$RUN/analysis/$ext/dataset/dataset_description"
   step "A $EXT: vs SUVR threshold" python analysis/performance/compare_model_vs_suvr_threshold.py "$RUN" "${A[@]}" --train_demo_csv "$DEMO"
   step "B $EXT: confidence and calibration" python analysis/confidence/analyze_model_confidence_visual_read.py "$RUN" "${A[@]}"
   step "C $EXT: discordant cases" python analysis/discordant/list_discordant_cases.py "$RUN" "${A[@]}"
@@ -110,9 +109,9 @@ for EXT in $EXTS; do
   step "C $EXT: subgroups" python analysis/performance/analyze_subgroup_performance_visual_read.py "$RUN" "${A[@]}"
   step "C $EXT: same-SUVR check" python analysis/discordant/analyze_errors_at_same_suvr.py "$RUN" "${A[@]}"
   step "C $EXT: regressions" python analysis/performance/regress_model_output_visual_read.py "$RUN" --sets avid "${X[@]}" \
-    --out_dir "$RUN/figures/regressions_$ext"
+    --out_dir "$RUN/analysis/$ext/performance/regressions"
   step "region rule $EXT" python analysis/dataset/check_excluded_regions.py "$RUN" --labels "$LABEL" --sets avid "${X[@]}" \
-    --out_dir "$PROJ_RESULTS/excluded_regions/$ext"
+    --out_dir "$RUN/analysis/$ext/dataset/excluded_regions"
   # reader votes: AVID has its own file; a left-out cohort is in the training-pool file
   VOTES="$DATA/IDs_reads.csv"; [[ "$EXT" == *AVID* ]] && VOTES="$DATA/AVIDIDs_reads.csv"
   if [[ -f "$VOTES" ]]; then
@@ -120,7 +119,7 @@ for EXT in $EXTS; do
       --demo_csv "$EXT_DEMO"
   fi
   step "asymmetry $EXT" python analysis/discordant/asymmetry_visual_read.py "$RUN" --set avid "${X[@]}" --pkl_dir "$PKL_DIR" \
-    --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" --out_dir "$RUN/figures/asymmetry_$ext"
+    --ref_mask "$MASKS/voi_CerebGry_tau_2mm.nii" --centaur_dir "$MASKS" --out_dir "$RUN/analysis/$ext/discordant/asymmetry"
   step "Figure 1 $EXT" python analysis/ohbm2027/ohbm_figure1.py "$RUN" --sets avid "${X[@]}"
   step "Figure 1 $EXT, Universal" python analysis/ohbm2027/ohbm_figure1.py "$RUN" --sets avid "${X[@]}" --region Universal
 done

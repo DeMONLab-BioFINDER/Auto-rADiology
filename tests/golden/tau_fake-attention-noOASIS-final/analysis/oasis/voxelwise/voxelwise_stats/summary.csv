@@ -1,2 +1,2 @@
 analysis,n_scans,n_tested_group,voxels_sig_higher,voxels_sig_lower,voxels_sig_maxt,peak_t,peak_x,peak_y,peak_z,peak_region,min_fwe_p,minutes
-model_beyond_read,0,0,0,0,0,,-12.0,-6.0,-4.0,Temporoparietal,1.0,0.025476086139678954
+model_beyond_read,0,0,0,0,0,,-12.0,-6.0,-4.0,Temporoparietal,1.0,0.03720261653264364

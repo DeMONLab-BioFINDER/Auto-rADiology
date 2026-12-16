@@ -15,10 +15,10 @@ Contains IDs and participant-level data: keep the page and the answer CSVs on Be
 
 Usage (Berzelius login node, ai-pet):
     python analysis/viewers/make_case_review.py \\
-        --cases "test=$RUN/figures/discordant_by_confidence/cases.csv" \\
-                "AVID=$RUN/validation/figures_avid/discordant_by_confidence/cases.csv" \\
-        --viewers "test=$V/viewers_discordant_test" "AVID=$V/viewers_discordant_avid" \\
-        [--answers earlier_review.csv] --out "$V/case_review.html"
+        --cases "test=$RUN/analysis/test/discordant/discordant_by_confidence/cases.csv" \\
+                "AVID=$RUN/analysis/avid/discordant/discordant_by_confidence/cases.csv" \\
+        --viewers "test=$RUN/analysis/test/viewers/discordant" "AVID=$RUN/analysis/avid/viewers/discordant" \\
+        [--answers earlier_review.csv] --out "$RUN/analysis/case_review.html"
 """
 import argparse
 import html

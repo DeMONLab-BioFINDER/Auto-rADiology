@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path, PROJ, REPO
+from analysis.common.paths import external_figures_dir, test_figures_dir, find_demo_csv, resolve_existing_path, resolve_path, PROJ, REPO
 from analysis.common.stats import compute_classification_stats_from_preds
 
 
@@ -57,7 +57,7 @@ def main():
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
         preds_path = zeroshot_path
-        out_dir = external_figures_dir(run_dir, args.dataset)
+        out_dir = external_figures_dir(run_dir, args.dataset, "performance")
     else:
         evaluation_dir = run_dir / "evaluation" / args.dataset
         preds_path = resolve_existing_path(
@@ -67,7 +67,7 @@ def main():
             ],
             "predictions csv",
         )
-        out_dir = run_dir / "figures"
+        out_dir = test_figures_dir(run_dir, "performance")
 
     df_preds = pd.read_csv(preds_path)
     required_cols = {"ID_ind", "y", "pred"}

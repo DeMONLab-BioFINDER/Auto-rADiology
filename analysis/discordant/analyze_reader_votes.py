@@ -43,7 +43,7 @@ The demographics csv defaults to data/demo_<dataset>.csv, then data/demo.csv (in
 out-of-fold predictions (every training-pool scan once, predicted by the fold model that did not train on it).
 Relative run dirs are looked up under <proj_path>/results.
 
-Output (default <proj_path>/results/reader_votes/<run>[_oof]_<dataset>/, outside the repo):
+Output (default <run>/analysis/<set>/discordant/reader_votes/; with --oof, <cv_run>/analysis/oof/discordant/reader_votes/):
     1_disagreement_by_group.csv, 1_tests.csv, 2_unanimous_rescoring.csv, 3_model_vs_reader.csv,
     4_prob_by_votes.csv, 4_tests.csv, 6_grade_at_same_suvr.csv (no IDs)
     fig_prob_by_votes.png (one dot per 3-reader scan: model probability by readers who said positive) + _data.csv (no IDs)
@@ -63,7 +63,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from analysis.common.paths import resolve_path, resolve_predictions_csv, REPO
+from analysis.common.paths import analysis_dir, resolve_path, resolve_predictions_csv, set_folder, REPO
 from analysis.common.style import CUSTOM_PALETTE, external_name
 
 GROUP_ORDER = ["unanimous", "split 2-1", "single reader"]
@@ -82,7 +82,8 @@ def parse_args():
     p.add_argument("--oof", action="store_true", help="Use the CV run's oof_predictions.csv.")
     p.add_argument("--demo_csv", default=None, help="Demographics csv for the case list (default: see above).")
     p.add_argument("--results_root", default=str(repo.parent / "results"))
-    p.add_argument("--out_dir", default=str(repo.parent / "results" / "reader_votes"))
+    p.add_argument("--out_dir", default=None,
+                   help="Output folder (default <run>/analysis/<set>/discordant/reader_votes; with --oof, set 'oof').")
     return p.parse_args()
 
 
@@ -371,7 +372,9 @@ def main():
             summary["sites"] = g["site"].agg(lambda s: ", ".join(f"{k} {v}" for k, v in s.value_counts().items()))
         print(summary.to_string())
 
-    out_dir = Path(args.out_dir) / f"{Path(args.run).name}{'_oof' if args.oof else ''}_{args.dataset}"
+    run_dir = Path(args.run) if (Path(args.run).is_absolute() or Path(args.run).exists()) else Path(args.results_root) / args.run
+    out_dir = Path(args.out_dir) if args.out_dir else \
+        analysis_dir(run_dir, "oof" if args.oof else set_folder(args.dataset), "discordant") / "reader_votes"
     out_dir.mkdir(parents=True, exist_ok=True)
     for key, table in out.items():
         table.to_csv(out_dir / f"{key}.csv", index=False)

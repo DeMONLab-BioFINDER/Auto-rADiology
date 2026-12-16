@@ -4,7 +4,7 @@
 # Voxelwise permutation statistics (analysis/voxelwise/voxelwise_stats_visual_read.py) for one final MNI
 # visual-read model, on its held-out test set and on AVID, one after the other (never pooled).
 # CPU work only (a GPU is requested because Berzelius jobs need one); the permutations use every CPU of the job.
-# Outputs: <run>/figures/voxelwise_stats_test/ and <run>/figures/voxelwise_stats_avid/
+# Outputs: <run>/analysis/test/voxelwise/voxelwise_stats/ and <run>/analysis/avid/voxelwise/voxelwise_stats/
 #
 # Usage (from the Auto-rADiology root; relative run names resolve under <proj_path>/results):
 #   sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-stats.sh <final_run_folder>

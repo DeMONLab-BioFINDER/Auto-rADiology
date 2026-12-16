@@ -5,7 +5,8 @@ Covers diagnosis, amyloid status, APOE e4, sex, site, age (and Centiloid / CDR-S
 plus the visual read itself. Uses the whole dataset; with --run_dir, also the training and
 held-out test sets of that run.
 
-Outputs (default <proj_path>/results/dataset_description, outside the repo):
+Outputs (default <run_dir>/analysis/test/dataset/dataset_description with --run_dir, else <proj_path>/results/dataset_description;
+outside the repo either way):
     dataset_associations.png / .csv      - how strongly each pair of variables goes together, 0 (unrelated)
                                            to 1 (one fully determines the other): Cramér's V for two
                                            categorical variables, the correlation ratio (eta) for age
@@ -32,7 +33,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from analysis.common.paths import find_demo_csv, resolve_path, PROJ
+from analysis.common.paths import analysis_dir, find_demo_csv, resolve_path, PROJ
 from analysis.common.stats import wilson_interval
 from analysis.common.style import CUSTOM_PALETTE, LABEL_SIZE, TICK_SIZE, TITLE_SIZE, finalize_figure, save_figure
 from analysis.common.subgroups import combine_dx_groups
@@ -51,7 +52,7 @@ def parse_args():
     parser.add_argument("--demo_csv", default=None, help="Demographics csv for the whole dataset (default: data/demo.csv).")
     parser.add_argument("--run_dir", default=None, help="Run directory with splits/, for the training vs test comparison.")
     parser.add_argument("--female_code", type=float, default=2, help="Value of `gender` meaning female.")
-    parser.add_argument("--out_dir", default=None, help="Output directory (default: <proj_path>/results/dataset_description).")
+    parser.add_argument("--out_dir", default=None, help="Output directory (default: <run_dir>/analysis/test/dataset/dataset_description, or <proj_path>/results/dataset_description without --run_dir).")
     return parser.parse_args()
 
 
@@ -285,7 +286,12 @@ def main():
             print(f"[split] {len(train)} training, {len(test)} test scans")
         else:
             print(f"[skip] training vs test: no splits/train_subjects.csv + test_subjects.csv in {args.run_dir}")
-    out_dir = Path(args.out_dir).expanduser().resolve() if args.out_dir else PROJ / "results" / "dataset_description"
+    if args.out_dir:
+        out_dir = Path(args.out_dir).expanduser().resolve()
+    elif args.run_dir:
+        out_dir = analysis_dir(Path(args.run_dir).resolve(), "test", "dataset") / "dataset_description"
+    else:
+        out_dir = PROJ / "results" / "dataset_description"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     mats, assoc_rows = {}, []

@@ -10,7 +10,7 @@
 # Any analysis of the script can be chosen with ANALYSES= (e.g. read_pos_vs_neg, missed_vs_detected).
 # Cortex only (DK outline); results reported per CenTauR region (masks from $DATA/masks).
 # Groups with fewer than 5 scans are skipped. CPU work only (a GPU is requested because Berzelius jobs need one).
-# Outputs: <run>/figures/voxelwise_discordant_<set>/ (maps, summary.csv, centaur_regions.csv)
+# Outputs: <run>/analysis/<set>/voxelwise/voxelwise_discordant/ (maps, summary.csv, centaur_regions.csv)
 #
 # Usage (from the Auto-rADiology root):
 #   sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-discordant.sh <final_run_folder>
@@ -49,7 +49,7 @@ N_PERM="${N_PERM:-5000}"
 N_JOBS="${SLURM_CPUS_PER_TASK:-16}"
 ANALYSES="${ANALYSES:-read_neg_above_cutoff read_pos_below_cutoff model_neg_read_pos_vs_neg}"   # e.g. ANALYSES=model_neg_read_pos_vs_neg
 # WHOLE_BRAIN=1: whole brain instead of cortex; RIM_MM=8: plus a rim outside the brain (meninges / skull, off-target).
-# Results then go to voxelwise_discordant_wholebrain_<set> so the cortex results are kept.
+# Results then go to voxelwise_discordant_wholebrain/ so the cortex results are kept.
 EXTRA=(); TAG=""
 if [[ "${WHOLE_BRAIN:-0}" == 1 ]]; then EXTRA+=(--whole_brain --rim_mm "${RIM_MM:-0}"); TAG="_wholebrain"; fi
 COMMON=(--pkl_dir "$PKL_DIR" --ref_mask "$DATA/masks/voi_CerebGry_tau_2mm.nii"
@@ -59,10 +59,10 @@ echo "Run: $RUN | test + $EXTS | $N_PERM permutations on $N_JOBS CPUs"
 
 echo -e "\n================ test ================"
 python analysis/voxelwise/voxelwise_stats_visual_read.py "$RUN" --set test "${COMMON[@]}" \
-  --out_dir "$RUN/figures/voxelwise_discordant${TAG}_test"
+  --out_dir "$RUN/analysis/test/voxelwise/voxelwise_discordant${TAG}"
 for EXT in $EXTS; do
   label=$(echo "${EXT%_unseen}" | tr '[:upper:]' '[:lower:]')
   echo -e "\n================ $EXT ================"
   python analysis/voxelwise/voxelwise_stats_visual_read.py "$RUN" --set avid --ext_dataset "$EXT" \
-    --ext_demo_csv "$DATA/demo_$EXT.csv" "${COMMON[@]}" --out_dir "$RUN/figures/voxelwise_discordant${TAG}_$label"
+    --ext_demo_csv "$DATA/demo_$EXT.csv" "${COMMON[@]}" --out_dir "$RUN/analysis/$label/voxelwise/voxelwise_discordant${TAG}"
 done

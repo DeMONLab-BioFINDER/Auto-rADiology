@@ -10,8 +10,8 @@ script's three-way quantitative-agreement/isolated-MTL/unexplained-error bucket 
 anywhere in this analysis - the same reasoning applies here).
 
 Produces a figure and a csv table per run, saved next to list_discordant_cases.py's own output
-(<run_dir>/figures/, or <run_dir>/validation/figures_<set>/ for a zero-shot external
-validation run):
+(<run_dir>/analysis/test/discordant/, or <run_dir>/analysis/<set>/discordant/ for a zero-shot
+external validation run):
 
 1. visual_read_discordant_suvr_percentiles.png - for each of the 5 CenTauR regions, a
    small-multiple showing each discordant case's COHORT-RELATIVE PERCENTILE (0-100,
@@ -39,7 +39,7 @@ from analysis.discordant.list_discordant_cases import (
     find_zeroshot_results_csv,
 )
 from analysis.common.panels import make_discordant_demographics_table, make_discordant_percentile_panel
-from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path
+from analysis.common.paths import external_figures_dir, test_figures_dir, find_demo_csv, resolve_existing_path, resolve_path
 from analysis.common.style import confusion_display_label
 
 CONTINUOUS_COLS = [("age", "Age"), ("CDR_SB", "CDR-SB")]
@@ -78,7 +78,7 @@ def main():
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
         preds_path = zeroshot_path
-        out_dir = external_figures_dir(run_dir, args.dataset)
+        out_dir = external_figures_dir(run_dir, args.dataset, "discordant")
     else:
         evaluation_dir = run_dir / "evaluation" / args.dataset
         preds_path = resolve_existing_path(
@@ -88,7 +88,7 @@ def main():
             ],
             "predictions csv",
         )
-        out_dir = run_dir / "figures"
+        out_dir = test_figures_dir(run_dir, "discordant")
 
     discordant_csv = Path(args.discordant_csv) if args.discordant_csv else out_dir / "visual_read_discordant_cases.csv"
     if not discordant_csv.exists():

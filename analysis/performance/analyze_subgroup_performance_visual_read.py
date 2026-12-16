@@ -35,7 +35,7 @@ Secondary question, corrected as its own family so it cannot dilute the primary 
 Described but not tested: cognitive status x amyloid (CU Aβ−, CU Aβ+, impaired Aβ−, impaired Aβ+),
 for the trial-screening question - in the performance csv with tested = False, no figure.
 
-Outputs, next to the run's other figures:
+Outputs, in <run_dir>/analysis/<set>/performance:
     visual_read_subgroup_performance.csv  - every level of every variable: n, sensitivity and
                                             specificity (Wilson 95% CI), PPV, NPV, AUC (bootstrap CI)
     visual_read_subgroup_tests.csv        - every test: family, what it compares (in words), raw and
@@ -92,7 +92,7 @@ def parse_args():
 
 def load_scans(args, run_dir: Path):
     """One row per scan: visual read (y), model call (pred), probability and demographics."""
-    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset)
+    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset, "performance")
     demo_path = resolve_path(args.demo_csv, lambda: find_dataset_demo_csv(args.dataset) or find_demo_csv())
     if demo_path is None:
         raise FileNotFoundError("Could not find a demographics csv - pass --demo_csv explicitly.")

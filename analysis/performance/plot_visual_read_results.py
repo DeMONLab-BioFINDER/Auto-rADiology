@@ -15,7 +15,7 @@ from analysis.common.panels import (
     make_disagreement_counts_by_value_panel, make_pr_curve_panel, make_probability_by_class_panel,
     make_roc_confusion_panel,
 )
-from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path, PROJ, REPO
+from analysis.common.paths import external_figures_dir, test_figures_dir, find_demo_csv, resolve_existing_path, resolve_path, PROJ, REPO
 from analysis.common.style import set_figure_set, with_set, CUSTOM_PALETTE
 
 # Regional tau SUVR vs. classification outcome (model agreement/discordance by region).
@@ -122,12 +122,12 @@ def main():
     run_dir = Path(args.run_dir).resolve()
 
     # A zero-shot external validation result (run_val.py) takes priority if present -
-    # its figures live under validation/figures_<set>/, separate from the run's own held-out
-    # test figures in figures/, so the two never overwrite each other.
+    # its figures live under analysis/<set>/performance/, separate from the run's own held-out
+    # test figures in analysis/test/performance/, so the two never overwrite each other.
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
         preds_path = zeroshot_path
-        out_dir = external_figures_dir(run_dir, args.dataset)
+        out_dir = external_figures_dir(run_dir, args.dataset, "performance")
     else:
         evaluation_dir = run_dir / "evaluation" / args.dataset
         preds_path = resolve_existing_path(
@@ -137,7 +137,7 @@ def main():
             ],
             "predictions csv",
         )
-        out_dir = run_dir / "figures"
+        out_dir = test_figures_dir(run_dir, "performance")
     out_dir.mkdir(parents=True, exist_ok=True)
     set_figure_set(out_dir, args.dataset)
 

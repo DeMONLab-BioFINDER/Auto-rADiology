@@ -12,7 +12,7 @@ Same coding and fitting as analyze_errors_at_same_suvr.py, which keeps its own (
 
 Usage:
     python analysis/discordant/read_positive_factors_at_same_suvr.py <run_dir> --demo_csv <demo.csv> [--dataset AVID_unseen]
-Outputs (no IDs; next to the run's other figures, validation/figures_<set> for an external set):
+Outputs (no IDs; <run>/analysis/<set>/discordant/):
     read_positive_factors_at_same_suvr.csv   factor, n, n Model −; plain_or / plain_p / plain_p_fdr (without tau);
                                              or / or_lo / or_hi / p / p_fdr (same meta-temporal SUVR)
     read_positive_factors_at_same_suvr.png   forest plot, two dots per factor (open = without tau, filled = same tau)
@@ -56,7 +56,7 @@ def parse_args():
 
 def load(args):
     run_dir = Path(args.run_dir).resolve()
-    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset)
+    preds_path, out_dir = resolve_predictions_csv(run_dir, args.dataset, "discordant")
     preds = pd.read_csv(preds_path)[["ID_ind", "y", "pred"]].apply(pd.to_numeric, errors="coerce").dropna()
     demo_path = resolve_path(args.demo_csv, find_demo_csv)
     if demo_path is None:

@@ -16,8 +16,8 @@ list_discordant_cases.py to have been run first. Descriptive only - no p-values 
 discordant groups can be tens of subjects); dot-plot whiskers are Wilson 95% intervals so
 small groups visibly look uncertain.
 
-Produces, next to the run's other figures (<run_dir>/figures/, or
-<run_dir>/validation/figures_<set>/ for a zero-shot external validation run):
+Produces, in <run_dir>/analysis/test/discordant/ (or <run_dir>/analysis/<set>/discordant/ for a zero-shot
+external validation run):
 
 1. visual_read_discordant_findings.png - two-panel dot plot of the yes/no characteristics (Aβ+,
    APOE ε4, female, cognitively unimpaired, CDR ≥ 0.5): left = Model -, Visual read + vs
@@ -70,7 +70,7 @@ from statsmodels.stats.contingency_tables import Table2x2
 
 from analysis.discordant.list_discordant_cases import find_dataset_demo_csv, find_zeroshot_results_csv
 from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR, CENTAUR_FTP_EQUATIONS
-from analysis.common.paths import external_figures_dir, find_demo_csv, resolve_existing_path, resolve_path
+from analysis.common.paths import external_figures_dir, test_figures_dir, find_demo_csv, resolve_existing_path, resolve_path
 from analysis.common.stats import wilson_interval
 from analysis.common.style import (
     set_figure_set, with_set, CONFUSION_CATEGORY_LABELS, CONFUSION_CATEGORY_PALETTE, CUSTOM_PALETTE, LABEL_SIZE,
@@ -101,7 +101,7 @@ def load_scans(args, run_dir: Path):
     plot_discordant_demographics.py (a zero-shot external validation result takes priority)."""
     zeroshot_path = find_zeroshot_results_csv(run_dir, args.dataset)
     if zeroshot_path is not None:
-        preds_path, out_dir = zeroshot_path, external_figures_dir(run_dir, args.dataset)
+        preds_path, out_dir = zeroshot_path, external_figures_dir(run_dir, args.dataset, "discordant")
     else:
         preds_path = resolve_existing_path(
             [
@@ -110,7 +110,7 @@ def load_scans(args, run_dir: Path):
             ],
             "predictions csv",
         )
-        out_dir = run_dir / "figures"
+        out_dir = test_figures_dir(run_dir, "discordant")
 
     demo_path = resolve_path(args.demo_csv, lambda: find_dataset_demo_csv(args.dataset) or find_demo_csv())
     if demo_path is None:
