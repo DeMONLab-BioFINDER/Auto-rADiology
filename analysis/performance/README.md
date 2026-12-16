@@ -13,6 +13,5 @@ You usually don't run them one by one. [run_visual-read-analysis.sh](../../sbatc
 | [analyze_subgroup_performance_visual_read.py](analyze_subgroup_performance_visual_read.py) | Does the model work equally well across diagnosis, age, sex and APOE groups? | run_visual-read-analysis.sh |
 | [regress_model_output_visual_read.py](regress_model_output_visual_read.py) | At the same visual read and the same amount of tau, do other things (Centiloid, APOE, diagnosis) still push the model output up or down? | run_visual-read-analysis.sh |
 | [compare_model_vs_suvr_threshold.py](compare_model_vs_suvr_threshold.py) | Does the model do better than a simple SUVR cut-off (the published CenTauR cut-off, or one fitted on the training scans)? | run_visual-read-analysis.sh |
-| [analyze_bias_significance.py](analyze_bias_significance.py) | For the regional SUVR model: is the prediction error larger in some groups? Other scripts also import its FDR helper. | imported; by hand: `python analysis/performance/analyze_bias_significance.py --run_dir <run>` |
 
 **Outputs** go into the run folder: `<run>/figures/` for the held-out test set, and `<run>/validation/figures_<set>/` for each external set (e.g. AVID).

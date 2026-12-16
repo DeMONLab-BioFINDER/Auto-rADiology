@@ -21,6 +21,25 @@ def fdr_bh(p_values: pd.Series) -> np.ndarray:
     return out
 
 
+def add_fdr_columns(df: pd.DataFrame, group_keys: list[str]) -> pd.DataFrame:
+    """Add BH-adjusted p-values (p_value_fdr_bh) and significant_fdr_0_05, corrected separately within each group_keys group."""
+    if df.empty:
+        return df
+    out = df.copy()
+    out["p_value_fdr_bh"] = np.nan
+    out["significant_fdr_0_05"] = False
+
+    for _, idx in out.groupby(group_keys, dropna=False).groups.items():
+        pvals = pd.to_numeric(out.loc[idx, "p_value"], errors="coerce")
+        if pvals.notna().sum() == 0:
+            continue
+        adjusted = fdr_bh(pvals)
+        out.loc[idx, "p_value_fdr_bh"] = adjusted
+        out.loc[idx, "significant_fdr_0_05"] = adjusted < 0.05
+
+    return out
+
+
 def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     """Wilson 95% interval for a proportion, as a (low, high) pair on the 0-1 scale.
 

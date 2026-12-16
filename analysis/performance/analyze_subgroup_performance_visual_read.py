@@ -60,11 +60,10 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from analysis.performance.analyze_bias_significance import add_fdr_columns
 from analysis.discordant.list_discordant_cases import find_dataset_demo_csv
 from analysis.common.panels import make_subgroup_disagreement_panel, make_value_by_group_figure
 from analysis.common.paths import find_demo_csv, resolve_path, resolve_predictions_csv
-from analysis.common.stats import bootstrap_auc_ci, wilson_interval, within_strata_permutation_test
+from analysis.common.stats import add_fdr_columns, bootstrap_auc_ci, wilson_interval, within_strata_permutation_test
 from analysis.common.style import set_figure_set, with_set, confusion_display_label
 from analysis.common.subgroups import (
     SUBGROUP_DESCRIBED_ONLY, SUBGROUP_MIN_LEVEL_N, add_subgroup_columns, report_missing_by_site,

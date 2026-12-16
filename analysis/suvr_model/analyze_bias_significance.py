@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from analysis.common.stats import fdr_bh
+from analysis.common.stats import add_fdr_columns
 from analysis.common.subgroups import combine_dx_groups
 from analysis.common.paths import PROJ, REPO
 
@@ -371,24 +371,6 @@ def analyze_subject_level(df_preds: pd.DataFrame, df_demo: pd.DataFrame, out_dir
         pairwise_df.to_csv(subject_out / 'subject_pairwise_tests.csv', index=False)
 
     return merged, summary_df, omnibus_df, pairwise_df
-
-
-def add_fdr_columns(df: pd.DataFrame, group_keys: list[str]) -> pd.DataFrame:
-    if df.empty:
-        return df
-    out = df.copy()
-    out["p_value_fdr_bh"] = np.nan
-    out["significant_fdr_0_05"] = False
-
-    for _, idx in out.groupby(group_keys, dropna=False).groups.items():
-        pvals = pd.to_numeric(out.loc[idx, "p_value"], errors="coerce")
-        if pvals.notna().sum() == 0:
-            continue
-        adjusted = fdr_bh(pvals)
-        out.loc[idx, "p_value_fdr_bh"] = adjusted
-        out.loc[idx, "significant_fdr_0_05"] = adjusted < 0.05
-
-    return out
 
 
 def write_outputs(out_dir: Path, summary: pd.DataFrame, omnibus: pd.DataFrame, pairwise: pd.DataFrame) -> None:

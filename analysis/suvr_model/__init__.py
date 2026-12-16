@@ -1,1 +1,1 @@
-"""Figures for the regional SUVR regressor."""
+"""The regional SUVR regressor: figures, and prediction error by subgroup."""
