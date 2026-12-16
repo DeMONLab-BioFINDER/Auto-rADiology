@@ -13,13 +13,13 @@
 # Outputs: <run>/figures/voxelwise_discordant_<set>/ (maps, summary.csv, centaur_regions.csv)
 #
 # Usage (from the Auto-rADiology root):
-#   sbatch sbatch_scripts/submit_voxelwise-discordant.sh <final_run_folder>
-#   ANALYSES=model_neg_read_pos_vs_neg sbatch sbatch_scripts/submit_voxelwise-discordant.sh <final_run_folder>   # one map only
-#   EXTS="OASIS_unseen" N_PERM=1000 sbatch sbatch_scripts/submit_voxelwise-discordant.sh <final_run_folder>   # quicker check
+#   sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-discordant.sh <final_run_folder>
+#   ANALYSES=model_neg_read_pos_vs_neg sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-discordant.sh <final_run_folder>   # one map only
+#   EXTS="OASIS_unseen" N_PERM=1000 sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-discordant.sh <final_run_folder>   # quicker check
 # Original frozen MNI attention model (test + AVID, full training pool demographics), discordant-case set:
-#   DEMO=/proj/berzelius-2024-156/users/x_nadpi/data/demo.csv EXTS=AVID_unseen \
+#   DEMO=../data/demo.csv EXTS=AVID_unseen \
 #   ANALYSES="read_pos_vs_neg missed_vs_detected model_neg_read_pos_vs_neg" \
-#   sbatch sbatch_scripts/submit_voxelwise-discordant.sh <final-17-attention run folder>
+#   sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-discordant.sh <final-17-attention run folder>
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
@@ -33,15 +33,15 @@ module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-h
 mamba activate ai-pet
 set -eo pipefail
 
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-[[ -d analysis ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-discordant.sh ..."; exit 1; }
+DATA="${DATA:-$(cd .. && pwd)/data}"   # folder with <data_type>/, demo*.csv, masks/
 
 RUN_ARG="$1"
-[[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch submit_voxelwise-discordant.sh <final_run_folder>"; exit 1; }
+[[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch sbatch_scripts/visual_read/voxelwise/submit_voxelwise-discordant.sh <final_run_folder>"; exit 1; }
 if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results/$RUN_ARG"; fi
 [[ -d "$RUN" ]] || { echo "No such run folder: $RUN"; exit 1; }
 
-DATA="${DATA:-/proj/berzelius-2024-156/users/x_nadpi/data}"
 DEMO="${DEMO:-$DATA/demo_noOASIS.csv}"          # training pool + test set (left-out cohort removed)
 EXTS="${EXTS:-OASIS_unseen AVID_unseen}"
 PKL_DIR="${PKL_DIR:-/proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI}"

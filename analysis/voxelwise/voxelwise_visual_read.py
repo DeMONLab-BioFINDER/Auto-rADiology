@@ -39,10 +39,10 @@ Outputs (default <proj_path>/results/voxelwise/<data_type or suvr_<mask>>, outsi
 
 Usage (Berzelius, from the repo; needs nilearn in ai-pet):
     python analysis/voxelwise/voxelwise_visual_read.py \\
-        --input_path /proj/berzelius-2024-156/users/x_nadpi/data --data_type tau_T1MNI_pts
+        --input_path ../data --data_type tau_T1MNI_pts
     python analysis/voxelwise/voxelwise_visual_read.py \\
         --pkl_dir /proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI \\
-        --ref_mask /proj/berzelius-2024-156/users/x_nadpi/data/masks/voi_CerebGry_tau_2mm.nii
+        --ref_mask ../data/masks/voi_CerebGry_tau_2mm.nii
 """
 import argparse
 import json

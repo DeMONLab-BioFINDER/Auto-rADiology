@@ -77,7 +77,7 @@ def run_pipeline(root):
     # rules occlusion_chunk + occlusion_group_maps, for each set
     for s in sets:
         for chunk in range(OCCLUSION_CHUNKS):
-            run_bash(code, "sbatch_scripts/submit_vis-occlusion-all.sh", run,
+            run_bash(code, "sbatch_scripts/visual_read/occlusion/submit_occlusion-all.sh", run,
                      env={"SLURM_ARRAY_TASK_ID": str(chunk), "SLURM_ARRAY_TASK_COUNT": str(OCCLUSION_CHUNKS),
                           "POOL": "attention", "DATA_TYPE": DATA_TYPE, "DATASET": "Gothenburg" if s == "test" else s,
                           "INPUT_PATH": str(data), "MODEL_KWARGS": FAKE_MODEL})
@@ -98,17 +98,17 @@ def run_pipeline(root):
                    "--n_perm", N_PERM, "--n_jobs", "1", "--out_dir", run / "figures" / f"voxelwise_stats_{label(s)}")
 
     # rule analysis (PKL_DIR: Snakemake relies on the driver's Berzelius default)
-    analysis_log = run_bash(code, "sbatch_scripts/run_visual-read-analysis.sh", run,
+    analysis_log = run_bash(code, "sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh", run,
                             env={"DEMO": str(demo_pool), "DATA": str(data), "EXTS": " ".join(EXTERNALS),
                                  "PKL_DIR": str(pkl)})
 
     # not in Snakemake: discordant follow-up and the case viewers (AVID as the external set, as on Berzelius)
-    followup_log = run_bash(code, "sbatch_scripts/run_discordant-followup.sh", run,
+    followup_log = run_bash(code, "sbatch_scripts/visual_read/analysis/run_discordant-followup.sh", run,
                             env={"DATA": str(data), "EXT": "AVID_unseen", "PKL_DIR": str(pkl)})
     cases = [run / "figures/discordant_by_confidence/cases.csv",
              run / "validation/figures_avid/discordant_by_confidence/cases.csv"]
     pkl_mni = pkl_to_mni_grid(pkl, data / "pkl_mni", pd.concat(pd.read_csv(c) for c in cases)["ID"])
-    run_bash(code, "sbatch_scripts/submit_case-viewers.sh", run, env={"DATA": str(data), "PKL_DIR": str(pkl_mni)})
+    run_bash(code, "sbatch_scripts/visual_read/analysis/submit_case-viewers.sh", run, env={"DATA": str(data), "PKL_DIR": str(pkl_mni)})
 
     run_suvr_model(code, data)
     return {"root": Path(root), "code": code, "data": data, "results": results, "cv_run": cv_run, "run": run,
@@ -116,7 +116,7 @@ def run_pipeline(root):
 
 
 def run_suvr_model(code, data):
-    """The regional SUVR regressor: submit_mse-cv5.sh, submit_mse-final-47.sh and submit_val_AVID_unseen.sh, same
+    """The regional SUVR regressor: submit_suvr-cv5.sh, submit_suvr-final.sh and submit_suvr-val-AVID.sh, same
     settings (those scripts have the Berzelius data type and folders written in, so their commands are repeated
     here; keep them in step). One difference: stratified by Universal only, not site,Universal (4 sites x 5
     SUVR bins = 20 groups, more than the 16 fake test scans)."""

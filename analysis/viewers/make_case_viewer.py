@@ -31,7 +31,7 @@ MNI model only: the FDA regions are in MNI space, and only MNI-model inputs (91 
 run_vis.py saves the maps without a position (identity affine); the MNI grid is put back here.
 
 Inputs:
-  --vis_dir   an occlusion run folder from run_vis.py / submit_vis-occlusion-cases.sh: <ID>_input.nii.gz,
+  --vis_dir   an occlusion run folder from run_vis.py / submit_occlusion-cases.sh: <ID>_input.nii.gz,
               <ID>_occlusion_pos_vs_neg.nii.gz, <ID>_occlusion_class.nii.gz, summary.csv
   --pkl_dir + --cbl_mask   original MNI images (tau_batch_*.pkl, same IDs as the run) and the whole-cerebellum mask
               (Centiloid voi_WhlCbl_2mm.nii) for the left brain. Without them the left brain shows the model input on a
@@ -41,7 +41,7 @@ Usage (Berzelius login node, from the repo; then copy the .html files to the Mac
     python analysis/viewers/make_case_viewer.py \\
         --vis_dir <model>/validation/visualization/occlusion_cases_logit_gaussian_mask4_ov0.5 \\
         --pkl_dir /proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI \\
-        --cbl_mask /proj/berzelius-2024-156/users/x_nadpi/data/masks/voi_WhlCbl_2mm.nii \\
+        --cbl_mask ../data/masks/voi_WhlCbl_2mm.nii \\
         --regions <proj_path>/results/fda_regions/fda_regions_MNI152NLin2009cAsym.nii.gz
 Output: <vis_dir>/viewers/<ID>_viewer.html (or --out_dir).
 """

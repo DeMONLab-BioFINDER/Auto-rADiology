@@ -2,9 +2,9 @@
 # End-to-end analysis of ONE final visual-read model: every analysis/ script on its held-out test
 # set and, separately, on each external set it was evaluated on zero-shot (AVID, or a cohort the run left out
 # such as OASIS). CPU only, ~15-30 min; can run on a login node (from the Auto-rADiology root)
-#   bash sbatch_scripts/run_visual-read-analysis.sh <final_run_folder>
+#   bash sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh <final_run_folder>
 # or as a job (from the root as well)
-#   sbatch sbatch_scripts/run_visual-read-analysis.sh <final_run_folder>
+#   sbatch sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh <final_run_folder>
 # Each step is independent: a failing step is reported at the end and the rest still run.
 #
 # Settings (put them in front of the command, e.g. EXTS="OASIS_unseen AVID_unseen" bash ...):
@@ -17,9 +17,9 @@
 # Outputs: <run>/figures/... (test set); per external set <ext>: <run>/validation/figures_<ext>/ and
 # <run>/figures/<analysis>_<ext>/; <proj_path>/results/dataset_description[_<ext>], excluded_regions,
 # reader_votes. Log of everything: <run>/analysis_log_<date>.txt
-# Not here (long jobs of their own): occlusion maps (submit_vis-occlusion-all.sh, then merge_occlusion_chunks.py
+# Not here (long jobs of their own): occlusion maps (submit_occlusion-all.sh, then merge_occlusion_chunks.py
 # and occlusion_group_maps.py) and voxelwise statistics (submit_voxelwise-stats.sh).
-# run_visual-read-pipeline.sh runs all of it, from training onwards.
+# The Snakemake workflow (workflow/) runs all of it, from training onwards.
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
@@ -32,11 +32,11 @@ if [[ -n "$SLURM_JOB_ID" ]]; then
   module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist
   mamba activate ai-pet
 fi
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-if [[ ! -d analysis ]]; then echo "Run from the Auto-rADiology root (or sbatch_scripts)"; exit 1; fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh ..."; exit 1; }
 
 RUN_ARG="$1"
-if [[ -z "$RUN_ARG" ]]; then echo "Usage: bash sbatch_scripts/run_visual-read-analysis.sh <final_run_folder>"; exit 1; fi
+if [[ -z "$RUN_ARG" ]]; then echo "Usage: bash sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh <final_run_folder>"; exit 1; fi
 # relative folder names resolve under <proj_path>/results, like the sbatch scripts
 if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results/$RUN_ARG"; fi
 [[ -d "$RUN" ]] || { echo "No such run folder: $RUN"; exit 1; }

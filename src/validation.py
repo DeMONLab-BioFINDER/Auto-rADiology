@@ -1,4 +1,4 @@
-# finetune.py
+# validation.py: evaluate a trained model on a new dataset (zero-shot, or few-shot fine-tuning)
 from src.warnings import ignore_warnings
 ignore_warnings()
 

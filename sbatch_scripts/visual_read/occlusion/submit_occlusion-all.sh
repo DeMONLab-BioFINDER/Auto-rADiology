@@ -2,7 +2,7 @@
 # SLURM batch job script for Berzelius HOPPER (H200) - submit from a berzelius-hopper login node.
 #
 # Occlusion maps for EVERY scan of a final model's held-out test set (or of the external AVID set), split
-# over a SLURM job array so the chunks run in parallel. Same settings as submit_vis-occlusion-cases.sh
+# over a SLURM job array so the chunks run in parallel. Same settings as submit_occlusion-cases.sh
 # (logit target, mask 4, overlap 0.5, median_brain fill, head box only), so the maps are comparable.
 #
 # Each array task takes every N-th scan (N = array size) and writes into its own folder
@@ -13,31 +13,28 @@
 # time can simply be resubmitted with the same command (only the missing scans run).
 #
 # Usage (8 chunks; ~6 min per scan -> test set ~6 h per task, AVID ~3 h per task):
-#   POOL=attention DATA_TYPE=tau_T1MNI_pts sbatch --array=0-7 submit_vis-occlusion-all.sh <best_model_folder>
-#   POOL=attention DATA_TYPE=tau_T1MNI_pts DATASET=AVID_unseen sbatch --array=0-7 submit_vis-occlusion-all.sh <best_model_folder>
+#   POOL=attention DATA_TYPE=tau_T1MNI_pts sbatch --array=0-7 sbatch_scripts/visual_read/occlusion/submit_occlusion-all.sh <best_model_folder>
+#   POOL=attention DATA_TYPE=tau_T1MNI_pts DATASET=AVID_unseen sbatch --array=0-7 sbatch_scripts/visual_read/occlusion/submit_occlusion-all.sh <best_model_folder>
 # Scans: test set = <best_model_folder>/splits/test_subjects.csv; AVID = the IDs in the model's AVID result
-# (validation/External_validation_AVID_unseen__*_zeroshot_results.csv), so run submit_val_AVID_unseen_visual-read.sh first.
+# (validation/External_validation_AVID_unseen__*_zeroshot_results.csv), so run submit_visual-read-val-AVID.sh first.
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
 #SBATCH -t 08:00:00
 #SBATCH -J vis-occlusion-all
-#SBATCH -o ../../logs/vis-occlusion-all-slurm-%A_%a.out
-#SBATCH -e ../../logs/vis-occlusion-all-slurm-%A_%a.err
+#SBATCH -o ../logs/vis-occlusion-all-slurm-%A_%a.out
+#SBATCH -e ../logs/vis-occlusion-all-slurm-%A_%a.err
 
-module load Miniforge3/25.3.1-0
+module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist  # Hopper name, else Ampere
 mamba activate ai-pet
 
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then
-  cd .. || exit 1
-elif [[ ! -d "sbatch_scripts" ]]; then
-  echo "Error: Must be run from sbatch_scripts or Auto-rADiology root directory"
-  exit 1
-fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/occlusion/submit_occlusion-all.sh ..."; exit 1; }
+DATA="${DATA:-$(cd .. && pwd)/data}"   # folder with <data_type>/, demo*.csv, masks/
 
 BEST_MODEL_FOLDER="$1"
 if [[ -z "$BEST_MODEL_FOLDER" || -z "$SLURM_ARRAY_TASK_ID" ]]; then
-  echo "Usage: sbatch --array=0-7 submit_vis-occlusion-all.sh <best_model_folder>  (needs --array)"
+  echo "Usage: sbatch --array=0-7 sbatch_scripts/visual_read/occlusion/submit_occlusion-all.sh <best_model_folder>  (needs --array)"
   exit 1
 fi
 TASK=$SLURM_ARRAY_TASK_ID
@@ -45,7 +42,7 @@ N_TASKS=${SLURM_ARRAY_TASK_COUNT:-1}
 DATA_TYPE="${DATA_TYPE:-tau_T1MNI_pts}"
 DATASET="${DATASET:-Gothenburg}"
 POOL="${POOL:-avg}"
-INPUT_PATH="${INPUT_PATH:-/proj/berzelius-2024-156/users/x_nadpi/data}"   # folder with <data_type>/ and demo.csv
+INPUT_PATH="${INPUT_PATH:-$DATA}"   # folder with <data_type>/ and demo.csv
 NPOOLS="${NPOOLS:-}"
 TARGET=logit; MASK_SIZE=4; OVERLAP=0.5; FILL=median_brain
 KW=()

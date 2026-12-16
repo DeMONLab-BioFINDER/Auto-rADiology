@@ -10,6 +10,6 @@ The model gives every scan a number between 0 and 1. Close to 0 or 1 means it is
 
 The cut-offs for "sure" and "unsure" were fixed before looking at the results.
 
-**Run by:** [run_visual-read-analysis.sh](../../sbatch_scripts/run_visual-read-analysis.sh) (and again by run_discordant-followup.sh).
+**Run by:** [run_visual-read-analysis.sh](../../sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh) (and again by run_discordant-followup.sh).
 
 **Outputs:** `<run>/figures/` for the test set, `<run>/validation/figures_<set>/` for external sets.

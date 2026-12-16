@@ -16,15 +16,15 @@
 # can run at the same time; two jobs with the SAME settings on the same model still share a folder
 # (and its summary.csv) - wait for one to finish.
 #
-# Usage:
-#   sbatch submit_vis-occlusion-cases.sh <best_model_folder_name> <ID1,ID2,...> [target] [mask_size] [overlap] [fill]
+# Usage (from the Auto-rADiology root):
+#   sbatch sbatch_scripts/visual_read/occlusion/submit_occlusion-cases.sh <best_model_folder_name> <ID1,ID2,...> [target] [mask_size] [overlap] [fill]
 # Defaults: target prob, mask 4, overlap 0.5, fill median_brain (the scan's median inside the head;
 # maps made before 2026-11-11 used gaussian - pass gaussian as the 6th argument to match those).
-#   e.g. sbatch submit_vis-occlusion-cases.sh <folder> 2021,201,1922 logit
+#   e.g. sbatch sbatch_scripts/visual_read/occlusion/submit_occlusion-cases.sh <folder> 2021,201,1922 logit
 # Input images: set DATA_TYPE to the data type the model was trained on (default tau_raw), e.g.
-#   DATA_TYPE=tau_T1MNI_pts sbatch submit_vis-occlusion-cases.sh <folder> <IDs> logit
+#   DATA_TYPE=tau_T1MNI_pts sbatch sbatch_scripts/visual_read/occlusion/submit_occlusion-cases.sh <folder> <IDs> logit
 # External set (zero-shot, scans from data/demo_<dataset>.csv): set DATASET, e.g.
-#   DATASET=AVID_unseen DATA_TYPE=tau_raw_2mm_pts sbatch submit_vis-occlusion-cases.sh <folder> <AVID IDs> logit
+#   DATASET=AVID_unseen DATA_TYPE=tau_raw_2mm_pts sbatch sbatch_scripts/visual_read/occlusion/submit_occlusion-cases.sh <folder> <AVID IDs> logit
 # Those maps go to .../occlusion_cases_<DATASET>_<target>_..., next to the test-set ones.
 # Pick AVID IDs from <folder>/validation/External_validation_AVID_unseen__*_zeroshot_results.csv.
 # For a model trained with POOL=attention (and/or NPOOLS=3), put the same POOL=... NPOOLS=... in front.
@@ -34,25 +34,21 @@
 #SBATCH --gpus=1
 #SBATCH -t 02:00:00
 #SBATCH -J vis-occlusion-cases
-#SBATCH -o ../../logs/vis-occlusion-cases-slurm-%j.out
-#SBATCH -e ../../logs/vis-occlusion-cases-slurm-%j.err
+#SBATCH -o ../logs/vis-occlusion-cases-slurm-%j.out
+#SBATCH -e ../logs/vis-occlusion-cases-slurm-%j.err
 
 # Load environment (Hopper module name)
-module load Miniforge3/25.3.1-0
+module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist  # Hopper name, else Ampere
 mamba activate ai-pet
 
-# Determine project root based on current directory
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then
-  cd .. || exit 1
-elif [[ ! -d "sbatch_scripts" ]]; then
-  echo "Error: Must be run from sbatch_scripts or Auto-rADiology root directory"
-  exit 1
-fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/occlusion/submit_occlusion-cases.sh ..."; exit 1; }
+DATA="${DATA:-$(cd .. && pwd)/data}"   # folder with <data_type>/, demo*.csv, masks/
 
 BEST_MODEL_FOLDER="$1"
 SUBJECT_IDS="$2"
 if [[ -z "$BEST_MODEL_FOLDER" || -z "$SUBJECT_IDS" ]]; then
-  echo "Usage: sbatch submit_vis-occlusion-cases.sh <best_model_folder_name> <ID1,ID2,...> [target] [mask_size] [overlap] [fill]"
+  echo "Usage: sbatch sbatch_scripts/visual_read/occlusion/submit_occlusion-cases.sh <best_model_folder_name> <ID1,ID2,...> [target] [mask_size] [overlap] [fill]"
   exit 1
 fi
 TARGET="${3:-prob}"
@@ -104,7 +100,7 @@ python ./run_vis.py \
   --best_model_folder "$BEST_MODEL_FOLDER" \
   --model CNN3D \
   --data_type "$DATA_TYPE" \
-  --input_path /proj/berzelius-2024-156/users/x_nadpi/data \
+  --input_path "$DATA" \
   --targets visual_read \
   --cls_loss softmax \
   --visualization_name occlusion \

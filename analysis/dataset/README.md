@@ -1,6 +1,6 @@
 # dataset: what is in the data?
 
-These scripts describe the data and the regions. They don't test the model.
+These scripts describe the data and the regions. Only `check_excluded_regions.py` looks at the model.
 
 | Script | What it answers | Run by |
 |---|---|---|
@@ -12,7 +12,7 @@ These scripts describe the data and the regions. They don't test the model.
 ```bash
 # on Berzelius, from the repo root
 python analysis/dataset/inspect_scans.py 54 235 16 \
-    --input_path /proj/berzelius-2024-156/users/x_nadpi/data --data_type tau_T1MNI_pts \
+    --input_path ../data --data_type tau_T1MNI_pts \
     --runs <run_dir>
 ```
 

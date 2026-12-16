@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Per-fold summary plot for a k-fold CV run (--run_kfold_cv, e.g. submit_mse-cv5.sh):
+"""Per-fold summary plot for a k-fold CV run (--run_kfold_cv, e.g. submit_suvr-cv5.sh):
 reads the fold-level metrics.csv that src/cv.py's kfold_cv() writes and shows the
 spread of each performance metric across folds, plus a mean +/- std stats CSV."""
 

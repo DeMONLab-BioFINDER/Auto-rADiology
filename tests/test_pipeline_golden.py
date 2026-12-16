@@ -1,7 +1,7 @@
 """Same results: the whole experiment on fake data must give exactly the numbers saved in tests/golden/.
 
 Any refactor that changes a split, a prediction, a statistic or a table shows up here. If a change is
-*meant* to change results, rerun with `pytest --update-golden` and say why in the commit message.
+*meant* to change results, rerun with `pytest -m slow --update-golden` and say why in the commit message.
 """
 import re
 import shutil
@@ -89,7 +89,7 @@ def test_results_match_golden(pipeline, request):
             (GOLDEN / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(results / rel, GOLDEN / rel)
         pytest.skip(f"Saved {len(_csvs(GOLDEN))} expected-result files to {GOLDEN}")
-    assert GOLDEN.exists(), "No tests/golden/ yet: run `pytest --update-golden` once on the current code"
+    assert GOLDEN.exists(), "No tests/golden/ yet: run `pytest -m slow --update-golden` once on the current code"
 
     new, old = set(_csvs(results)), set(_csvs(GOLDEN))
     problems = [f"missing (no longer written): {f}" for f in sorted(old - new)]

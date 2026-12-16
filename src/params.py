@@ -29,7 +29,7 @@ def parse_arguments():
     # Input paths and data
     parser.add_argument("--dataset", type=str, default="Gothenburg", help="Dataset name, ADNI, IDEAS, or ADNI_CL (suffix to load demographics .csv)")
     parser.add_argument("--data_type", type=str, default="tau_T1MNI", help="Type of data to process")
-    parser.add_argument("--input_path", type=str, default='', help='images save in BIDS format. If not input, will set as <proj_path>/data/<data_type>') # Berkeley server ADNI data path: /home/jagust/xnat/squid/adni/
+    parser.add_argument("--input_path", type=str, default='', help='Data folder: holds <data_type>/ (images or cached tensors) and the demographics csvs. Default <proj_path>/data') # Berkeley server ADNI data path: /home/jagust/xnat/squid/adni/
     parser.add_argument("--data_suffix", type=str, default='', help='images finding pattern **/*<suffix>/*/*/*.nii* for find_pet_images function, specifically to IDEAS data. e.g._Inten_Norm or SCANS (folder name of Berkeley server ADNI data)')
     parser.add_argument("--targets", type=str, default="visual_read", help="Predict variables name, corresponds to column names in demographics.csv, seperate by ,")
     parser.add_argument("--image_shape", nargs=3, type=int, default=[128,128,128], help="Input image shape (x,y,z) after resampling, can be tuned by Optuna")

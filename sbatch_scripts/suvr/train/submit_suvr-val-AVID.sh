@@ -1,36 +1,38 @@
 #!/bin/bash
 # SLURM batch job script for Berzelius
-# Zero-shot evaluation on the AVID unseen test set using a trained final model.
+# Zero-shot evaluation of a final regional SUVR model on the AVID set (never seen in training), then its figures.
 
-# Usage:
-#   sbatch submit_val_AVID_unseen.sh <best_model_folder_name>
+# Usage (from the Auto-rADiology root):
+#   sbatch sbatch_scripts/suvr/train/submit_suvr-val-AVID.sh <final run folder>
+# A run folder name without a leading / is looked up in <proj>/results. Settings: DATA (default ../data).
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
 #SBATCH -t 06:00:00
 #SBATCH -J AVID_unseen_eval
-#SBATCH -o ../../logs/AVID-unseen-eval-slurm-%j.out
-#SBATCH -e ../../logs/AVID-unseen-eval-slurm-%j.err
+#SBATCH -o ../logs/AVID-unseen-eval-slurm-%j.out
+#SBATCH -e ../logs/AVID-unseen-eval-slurm-%j.err
 
 # Load environment
-module load Miniforge3/24.7.1-2-hpc1-bdist
+module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist  # Hopper name, else Ampere
 mamba activate ai-pet
 
-# Determine project root based on current directory
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then
-  cd .. || exit 1
-elif [[ ! -d "sbatch_scripts" ]]; then
-  echo "Error: Must be run from sbatch_scripts or Auto-rADiology root directory"
-  exit 1
-fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/suvr/train/submit_suvr-val-AVID.sh ..."; exit 1; }
+DATA="${DATA:-$(cd .. && pwd)/data}"   # folder with <data_type>/, demo*.csv, masks/
+
+RUN_ARG="$1"
+[[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch sbatch_scripts/suvr/train/submit_suvr-val-AVID.sh <final run folder>"; exit 1; }
+if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results/$RUN_ARG"; fi
+[[ -d "$RUN" ]] || { echo "No such run folder: $RUN"; exit 1; }
 
 RUN_LOG=$(mktemp)
 python "./run_val.py" \
   --dataset AVID_unseen \
-  --best_model_folder "/proj/berzelius-2024-156/users/x_nadpi/results/final-tau_raw_Gothenburg_CNN3D_MetaTemporal,MesialTemporal,Frontal,TemporoParietal_2split80-20_stratify-site,Universal_mse-final-47_20260512_222544" \
+  --best_model_folder "$RUN" \
   --model CNN3D \
   --data_type tau_raw \
-  --input_path /proj/berzelius-2024-156/users/x_nadpi/data \
+  --input_path "$DATA" \
   --targets MetaTemporal,MesialTemporal,Frontal,TemporoParietal \
   --few_shot 0 \
   2>&1 | tee "$RUN_LOG"

@@ -23,6 +23,12 @@ conda activate ai-pet
 pip install -e .        # once, from the repository root: makes src/ and analysis/ importable from any script
 ```
 
+The Snakemake workflow runs in a small environment of its own, which submits the jobs (they then use `ai-pet`):
+
+```bash
+mamba create -n snakemake -c conda-forge -c bioconda snakemake snakemake-executor-plugin-slurm
+```
+
 Python 3.10, PyTorch, MONAI, pandas, scikit-learn, statsmodels, SciPy, nibabel, nilearn, matplotlib / seaborn.
 
 ## Folders
@@ -43,7 +49,7 @@ The code expects a project folder with the data and results next to the reposito
 | [run_vis.py](run_vis.py) | Occlusion maps: which parts of a scan drive the model's output |
 | [src/](src/) | The pipeline: arguments (`params.py`), data loading (`data.py`), splits with leakage checks (`splits.py`), model (`models.py`), training (`train.py`), cross-validation (`cv.py`), checkpoints, occlusion (`vis.py`) |
 | [workflow/](workflow/) | Snakemake: the whole visual-read experiment, from training to figures |
-| [sbatch_scripts/](sbatch_scripts/) | SLURM jobs on Berzelius (single steps, and the analysis drivers) |
+| [sbatch_scripts/](sbatch_scripts/) | SLURM jobs on Berzelius, by model and purpose: `visual_read/{train,analysis,occlusion,voxelwise}`, `suvr/train` ([sbatch_scripts/README.md](sbatch_scripts/README.md)) |
 | [analysis/](analysis/) | Analyses and figures, one folder per topic: `performance`, `confidence`, `discordant`, `occlusion`, `voxelwise`, `dataset`, `viewers`, `suvr_model`, `ohbm2027`; shared helpers in `common`. Each folder has a README saying what its scripts answer and how they are run |
 | [scripts/](scripts/) | One-off data preparation (raw images to cached tensors) |
 | [tests/](tests/) | Tests on fake data (see Tests) |
@@ -90,18 +96,38 @@ Two set-ups:
 | One cohort held out (default, OHBM abstract) | as above (`exclude: OASIS`) | all cohorts but OASIS-3 | OASIS-3, AVID | `<data_type>-attention-noOASIS-final` |
 | Regular split | add `--config exclude=""` | all cohorts | AVID | `<data_type>-attention-main-final` |
 
+Once, before the first run:
+
+```bash
+mkdir -p ../logs                                # SLURM logs of every job go to <proj>/logs
+python analysis/dataset/plot_fda_regions.py     # FDA reading regions + atlases, used by the occlusion step
+```
+
 After a failure, run the same command again: only what is missing reruns. The commands of every step are in
 `workflow/rules/` and its logs in `<proj>/results/workflow_logs/`.
 
+The scripts in [sbatch_scripts/visual_read/train/](sbatch_scripts/visual_read/train/) run single steps (CV, final
+model, AVID evaluation) by hand. They are for one-off variants (other inputs, pooling, augmentation); their defaults
+differ from the workflow's, so use the workflow for the main models.
+
 ### Analyses on an existing model
 
-To (re)make the analyses for a trained model without retraining, run from the repository root:
+To (re)make the analyses for a trained model without retraining, run from the repository root
+(Snakemake does this for you at the end of a run):
 
 ```bash
-bash sbatch_scripts/run_visual-read-analysis.sh <run folder>     # performance, confidence, discordant cases,
+bash sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh <run folder>     # performance, confidence, discordant cases,
                                                                  # subgroups, regressions, asymmetry, Figure 1, ...
-sbatch sbatch_scripts/run_discordant-followup.sh <run folder>    # reader votes, occlusion summaries, discordant tables
-sbatch sbatch_scripts/submit_case-viewers.sh <run folder>        # interactive viewers of the discordant scans
+sbatch sbatch_scripts/visual_read/analysis/run_discordant-followup.sh <run folder>    # reader votes, occlusion summaries, discordant tables
+sbatch sbatch_scripts/visual_read/analysis/submit_case-viewers.sh <run folder>        # interactive viewers of the discordant scans
+```
+
+For a run with a cohort held out, give the same settings Snakemake used, or the dataset description will include
+the held-out cohort and the follow-up will only look at AVID:
+
+```bash
+DEMO=../data/demo_noOASIS.csv EXTS="OASIS_unseen AVID_unseen" bash sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh <run folder>
+EXT=OASIS_unseen sbatch sbatch_scripts/visual_read/analysis/run_discordant-followup.sh <run folder>   # once per external set
 ```
 
 The test set and each external set are analysed separately, never pooled. Figures go to `<run>/figures/`
@@ -110,12 +136,13 @@ instead of stopping.
 
 ## The regional SUVR model
 
-The first version predicts the four regional SUVRs from native-space images (`tau_raw`), trained with an MSE loss:
+The first version predicts the four regional SUVRs from native-space images (`tau_raw`),
+trained with an MSE loss. Its run folders are named `..._mse-cv5_...` and `..._mse-final-<epochs>_...`:
 
 ```bash
-sbatch sbatch_scripts/submit_mse-cv5.sh            # 5-fold cross-validation
-sbatch sbatch_scripts/submit_mse-final-47.sh       # final model (47 epochs) + held-out test figures
-sbatch sbatch_scripts/submit_val_AVID_unseen.sh    # zero-shot evaluation on AVID + figures
+sbatch sbatch_scripts/suvr/train/submit_suvr-cv5.sh                    # 5-fold cross-validation
+sbatch sbatch_scripts/suvr/train/submit_suvr-final.sh [epochs]          # final model (default 47 epochs) + held-out test figures
+sbatch sbatch_scripts/suvr/train/submit_suvr-val-AVID.sh <run folder>   # zero-shot evaluation on AVID + figures
 ```
 
 Figures: [analysis/suvr_model/](analysis/suvr_model/) (true vs predicted, Bland-Altman, error by subgroup).
@@ -129,7 +156,7 @@ targets give the regressor (SmoothL1 / MSE), and both together would give one mo
 
 ## Tests
 
-Needs `pytest` (`pip install pytest`; not in the conda environment file).
+Needs `pytest` (in the conda environment file; otherwise `pip install pytest`).
 
 ```bash
 pytest -m "not slow"   # rules that must always hold (splits, losses, the 0.5 decision rule, data loading): ~5 s

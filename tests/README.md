@@ -4,7 +4,7 @@ Checks that the code still does what it did, on fake data (no real scans, no GPU
 
 ```bash
 pytest -m "not slow"     # rule tests, ~5 s
-pytest                   # everything, ~10 min (includes the whole pipeline)
+pytest                   # everything, ~12 min (includes the whole pipeline)
 ```
 
 Needs `pytest` in the environment (`pip install pytest`).
@@ -21,9 +21,9 @@ Needs `pytest` in the environment (`pip install pytest`).
 
 **`test_pipeline_golden.py`: same results** (slow). `pipeline.py` runs on fake data, with the same commands and settings as the real scripts:
 
-- the Snakemake experiment (`workflow/rules/`, config exclude=OASIS, external sets OASIS + AVID): splitting, 5-fold CV, the final model, zero-shot evaluation, occlusion maps (in chunks, merged, group maps), voxelwise statistics, and every step of `sbatch_scripts/run_visual-read-analysis.sh`;
+- the Snakemake experiment (`workflow/rules/`, config exclude=OASIS, external sets OASIS + AVID): splitting, 5-fold CV, the final model, zero-shot evaluation, occlusion maps (in chunks, merged, group maps), voxelwise statistics, and every step of `sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh`;
 - `run_discordant-followup.sh` and `submit_case-viewers.sh` on that model;
-- the regional SUVR model (`submit_mse-cv5.sh`, `submit_mse-final-47.sh`, `submit_val_AVID_unseen.sh` and their plots).
+- the regional SUVR model (`submit_suvr-cv5.sh`, `submit_suvr-final.sh`, `submit_suvr-val-AVID.sh` and their plots).
 
 Checks:
 

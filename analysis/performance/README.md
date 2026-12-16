@@ -2,7 +2,7 @@
 
 These scripts measure how often the model agrees with the visual read, overall and in subgroups (site, diagnosis, age, sex, APOE). The model calls a scan positive when its output is 0.5 or higher.
 
-You usually don't run them one by one. [run_visual-read-analysis.sh](../../sbatch_scripts/run_visual-read-analysis.sh) runs most of them on a finished model, and Snakemake runs it for you (see the main [README](../../README.md)).
+You usually don't run them one by one. [run_visual-read-analysis.sh](../../sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh) runs most of them on a finished model, and Snakemake runs it for you (see the main [README](../../README.md)).
 
 | Script | What it answers | Run by |
 |---|---|---|

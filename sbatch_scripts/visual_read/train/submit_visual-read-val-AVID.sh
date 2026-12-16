@@ -2,7 +2,7 @@
 # SLURM batch job script for Berzelius
 # Zero-shot evaluation of the visual_read classifier on the real AVID unseen
 # test set, using the trained final model from submit_visual-read-final.sh.
-# Mirrors submit_val_AVID_unseen.sh (the regional-SUVR AVID validation workflow).
+# Mirrors submit_suvr-val-AVID.sh (the regional-SUVR AVID validation workflow).
 #
 # --cls_loss softmax pinned to match the head shape (2 logits) the final model
 # was actually trained with - src/validation.py rebuilds the architecture from
@@ -11,9 +11,9 @@
 # evaluation. Keep in sync with whichever --cls_loss the source
 # submit_visual-read-final*.sh run used.
 
-# Usage:
-#   sbatch submit_val_AVID_unseen_visual-read.sh <best_model_folder_name> [data_type]   default tau_raw
-#   e.g. sbatch submit_val_AVID_unseen_visual-read.sh <2mm final run folder> tau_raw_2mm_pts
+# Usage (from the Auto-rADiology root):
+#   sbatch sbatch_scripts/visual_read/train/submit_visual-read-val-AVID.sh <best_model_folder_name> [data_type]   default tau_raw
+#   e.g. sbatch sbatch_scripts/visual_read/train/submit_visual-read-val-AVID.sh <2mm final run folder> tau_raw_2mm_pts
 # data_type must be the one the final model was trained on.
 # For a model trained with POOL=attention (and/or NPOOLS=3), submit with the same POOL=... NPOOLS=... in front.
 
@@ -21,24 +21,20 @@
 #SBATCH --gpus=1
 #SBATCH -t 06:00:00
 #SBATCH -J AVID-unseen-visual-read
-#SBATCH -o ../../logs/AVID-unseen-visual-read-slurm-%j.out
-#SBATCH -e ../../logs/AVID-unseen-visual-read-slurm-%j.err
+#SBATCH -o ../logs/AVID-unseen-visual-read-slurm-%j.out
+#SBATCH -e ../logs/AVID-unseen-visual-read-slurm-%j.err
 
 # Load environment
 module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist  # Hopper name, else Ampere
 mamba activate ai-pet
 
-# Determine project root based on current directory
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then
-  cd .. || exit 1
-elif [[ ! -d "sbatch_scripts" ]]; then
-  echo "Error: Must be run from sbatch_scripts or Auto-rADiology root directory"
-  exit 1
-fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/train/submit_visual-read-val-AVID.sh ..."; exit 1; }
+DATA="${DATA:-$(cd .. && pwd)/data}"   # folder with <data_type>/, demo*.csv, masks/
 
 BEST_MODEL_FOLDER="$1"
 if [[ -z "$BEST_MODEL_FOLDER" ]]; then
-  echo "Usage: sbatch submit_val_AVID_unseen_visual-read.sh <best_model_folder_name> [data_type]"
+  echo "Usage: sbatch sbatch_scripts/visual_read/train/submit_visual-read-val-AVID.sh <best_model_folder_name> [data_type]"
   exit 1
 fi
 DATA_TYPE="${2:-tau_raw}"
@@ -61,7 +57,7 @@ python "./run_val.py" \
   --best_model_folder "$BEST_MODEL_FOLDER" \
   --model CNN3D \
   --data_type "$DATA_TYPE" \
-  --input_path /proj/berzelius-2024-156/users/x_nadpi/data \
+  --input_path "$DATA" \
   --targets visual_read \
   --cls_loss softmax \
   --few_shot 0 \

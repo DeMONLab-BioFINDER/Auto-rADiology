@@ -1,40 +1,40 @@
 #!/bin/bash
 # SLURM batch job script for Berzelius
 # 5-fold CV for the visual_read classifier on the real Gothenburg training pool,
-# with an untouched 20% hold-out test split. Mirrors submit_mse-cv5.sh (the
+# with an untouched 20% hold-out test split. Mirrors submit_suvr-cv5.sh (the
 # regional-SUVR CV5 workflow), swapping --targets/--stratifycvby for the
 # classification head.
 # --cls_loss softmax pinned explicitly (matches run.py's current default, but
 # pinned so this script's own record of what ran doesn't drift if that default
-# changes again - see --class_weight_cls in submit_visual-read-cv5-weighted.sh
+# changes again - see --class_weight_cls in archive/sbatch_scripts/submit_visual-read-cv5-weighted.sh
 # for the weighted comparison run).
 # Fixed learning rate (--no-lr_scheduler): early stopping only records each fold's best
 # epoch, and the final model (submit_visual-read-final.sh, no validation set, fixed LR)
 # is then trained for the median of those - same LR in both, so the epoch count carries over.
 #
-# Usage (from sbatch_scripts, Hopper or Ampere login node):
-#   sbatch submit_visual-read-cv5.sh [data_type]     default tau_raw_2mm_pts
-#   e.g. sbatch submit_visual-read-cv5.sh tau_raw_2mm_pts
-#        sbatch submit_visual-read-cv5.sh tau_T1MNI_pts
+# Usage (from the Auto-rADiology root, Hopper or Ampere login node):
+#   sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh [data_type]     default tau_raw_2mm_pts
+#   e.g. sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh tau_raw_2mm_pts
+#        sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh tau_T1MNI_pts
 # The data type is part of the output folder name, so runs don't overwrite each other.
 # The log ends with "Median best_epoch across folds: N" -> pass N to submit_visual-read-final.sh.
 # Pooling: POOL=attention (or avgmax / topk) instead of global average pooling; the run name gets
 # "-<POOL>". Same seed and split as the average-pooling run, so the folds are identical and the two
 # can be compared scan by scan with archive/results_plotting/compare_cv_runs_oof.py, e.g.
-#   POOL=attention sbatch submit_visual-read-cv5.sh tau_T1MNI_pts
+#   POOL=attention sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh tau_T1MNI_pts
 # Fewer pooling steps: NPOOLS=3 skips the last max pooling, so attention maps are twice as fine per side
 # (MNI 11x13x11 at 16 mm instead of 5x6x5 at 32 mm); the run name gets "-pools3", e.g.
-#   POOL=attention NPOOLS=3 sbatch submit_visual-read-cv5.sh tau_T1MNI_pts
+#   POOL=attention NPOOLS=3 sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh tau_T1MNI_pts
 # Rotation augmentation: ROT_AUG="<pitch> <roll> <yaw>" (max degrees, training only); the run name
 # gets "-rot<pitch>-<roll>-<yaw>". Same folds as the run without it, e.g.
-#   ROT_AUG="15 3 3" sbatch submit_visual-read-cv5.sh tau_raw_2mm_pts
+#   ROT_AUG="15 3 3" sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh tau_raw_2mm_pts
 # Class balancing: BALANCE=visual_read oversamples Read + scans in training (--balance_sampling_by, inverse class
 # frequency, with replacement); the run name gets "-classbal". Same folds, so it compares scan by scan with the
 # unbalanced run (archive/results_plotting/compare_cv_runs_oof.py), e.g.
-#   POOL=attention BALANCE=visual_read sbatch submit_visual-read-cv5.sh tau_T1MNI_pts
+#   POOL=attention BALANCE=visual_read sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh tau_T1MNI_pts
 # Leaving a cohort out as an external set: EXCLUDE=OASIS (run name gets "-noOASIS"); the split is made
 # without it, so the final run with the same EXCLUDE gets the same train/test split, e.g.
-#   POOL=attention EXCLUDE=OASIS sbatch submit_visual-read-cv5.sh tau_T1MNI_pts
+#   POOL=attention EXCLUDE=OASIS sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh tau_T1MNI_pts
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
@@ -42,20 +42,16 @@
 # 4 h: CVs on Hopper take ~45 min (MNI) to ~1 h (2 mm), ~2 h 20 with rotation augmentation (Nov 2026);
 # a short limit lets the scheduler backfill the job sooner. Longer if needed: sbatch -t 08:00:00 ...
 #SBATCH -J visual-read-cv5
-#SBATCH -o ../../logs/visual-read-cv5-slurm-%j.out
-#SBATCH -e ../../logs/visual-read-cv5-slurm-%j.err
+#SBATCH -o ../logs/visual-read-cv5-slurm-%j.out
+#SBATCH -e ../logs/visual-read-cv5-slurm-%j.err
 
 # Load environment
 module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist  # Hopper name, else Ampere
 mamba activate ai-pet
 
-# Determine project root based on current directory
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then
-  cd .. || exit 1
-elif [[ ! -d "sbatch_scripts" ]]; then
-  echo "Error: Must be run from sbatch_scripts or Auto-rADiology root directory"
-  exit 1
-fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/train/submit_visual-read-cv5.sh ..."; exit 1; }
+DATA="${DATA:-$(cd .. && pwd)/data}"   # folder with <data_type>/, demo*.csv, masks/
 
 DATA_TYPE="${1:-tau_raw_2mm_pts}"
 NAME_EXTRA="visual-read-cv5-fixedlr"
@@ -94,7 +90,7 @@ python "./run.py" \
   --no-tune \
   --dataset Gothenburg \
   --data_type "$DATA_TYPE" \
-  --input_path /proj/berzelius-2024-156/users/x_nadpi/data \
+  --input_path "$DATA" \
   --targets visual_read \
   --stratifycvby site,visual_read \
   --train_size 0.80 \

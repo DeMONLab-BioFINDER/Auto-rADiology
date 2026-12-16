@@ -42,12 +42,14 @@ gives `figure1_oasis.png`.
 
 `<run>` = the run folder above.
 - **Test-set** files: `<run>/figures/`.
-- **OASIS-3** files: `<run>/validation/figures_oasis/`, except the performance summary, which is in `<run>/figures/performance_summary_oasis/`.
+- **OASIS-3** files: `<run>/validation/figures_oasis/`, except the performance summary (`<run>/figures/performance_summary_oasis/`) and Figure 1 (`<run>/figures/ohbm/`).
+- `--sets avid` and the row `avid` in the tables mean "the external set" (here OASIS-3): the scripts use the name
+  `avid` for any external set.
 - **Occlusion** files: test in `<run>/validation/visualization/occlusion_all_logit_median_brain_mask4_ov0.5/group_maps/`; OASIS-3 in the `occlusion_all_OASIS_unseen_...` folder next to it.
 
 | In the abstract | Script | File, columns |
 | --- | --- | --- |
-| **Figure 1** | `ohbm2027/ohbm_figure1.py --sets avid --ext_dataset OASIS_unseen` | `<run>/figures/ohbm/figure1_oasis.png`; panel C's numbers in `figure1_oasis_numbers.csv` |
+| **Figure 1** | `ohbm2027/ohbm_figure1.py <run> --sets avid --ext_dataset OASIS_unseen --ext_demo_csv ../data/demo_OASIS_unseen.csv` | `<run>/figures/ohbm/figure1_oasis.png`; panel C's numbers in `figure1_oasis_numbers.csv` |
 | **Figure 2** | `ohbm2027/ohbm_figure_occlusion.py --with_shares --outlines universal --tau_min 0.25` | `<run>/figures/ohbm/figure_occlusion.png` |
 | n per cohort (1,865 training cohorts; OASIS-3 414) | `dataset/describe_dataset.py` | `<proj>/results/dataset_description*/` |
 | AUC with 95% CI, κ (test 0.96, κ 0.81; OASIS-3 0.99, κ 0.87) | `performance/performance_summary_visual_read.py` | `performance_summary.csv`: `auc`, `auc_lo`, `auc_hi`, `kappa` (OASIS-3: row `avid` in `performance_summary_oasis/`) |

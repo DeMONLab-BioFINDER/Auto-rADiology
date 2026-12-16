@@ -4,7 +4,7 @@ These scripts make `.html` pages that you open in a browser. They show the brain
 
 | Script | What it makes | Run by |
 |---|---|---|
-| [make_case_viewer.py](make_case_viewer.py) | One page per scan, two linked brains: left, the scan as readers saw it (SUVR in the readers' colour scale); right, what the model saw (its input with the occlusion map on top). | [submit_case-viewers.sh](../../sbatch_scripts/submit_case-viewers.sh) |
+| [make_case_viewer.py](make_case_viewer.py) | One page per scan, two linked brains: left, the scan as readers saw it (SUVR in the readers' colour scale); right, what the model saw (its input with the occlusion map on top). | [submit_case-viewers.sh](../../sbatch_scripts/visual_read/analysis/submit_case-viewers.sh) |
 | [make_case_review.py](make_case_review.py) | One review page for the discordant scans: a row per scan with a link to its case page and the review questions. The scan's numbers stay hidden until you tick 'show numbers', so you can judge blind first. | submit_case-viewers.sh |
 | [make_niivue_viewer.py](make_niivue_viewer.py) | A 3D viewer for a voxelwise difference map (from [voxelwise/](../voxelwise/README.md)), with the FDA regions as an optional layer. | by hand, see below |
 

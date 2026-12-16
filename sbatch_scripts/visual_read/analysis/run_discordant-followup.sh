@@ -2,7 +2,7 @@
 # SLURM batch job script for Berzelius (or run with bash on a login node: CPU only, ~15-30 min).
 #
 # Discordant-case follow-up for one final MNI visual-read model that already went through
-# run_visual-read-analysis.sh and occlusion (submit_vis-occlusion-all.sh + merge_occlusion_chunks.py).
+# run_visual-read-analysis.sh and occlusion (submit_occlusion-all.sh + merge_occlusion_chunks.py).
 # Runs only the new / changed steps, on the held-out test set and AVID separately (never pooled):
 #   0. replots with plain titles and read-based labels (same numbers; every test is seeded): performance summary,
 #      Figure 1, plot_visual_read_results.py, subgroup tests, confidence, discordant findings, asymmetry
@@ -16,8 +16,8 @@
 # The voxelwise maps are a separate job: submit_voxelwise-discordant.sh (see its usage for this model).
 #
 # Usage (from the Auto-rADiology root):
-#   sbatch sbatch_scripts/run_discordant-followup.sh <final run folder>
-#   bash   sbatch_scripts/run_discordant-followup.sh <final run folder>
+#   sbatch sbatch_scripts/visual_read/analysis/run_discordant-followup.sh <final run folder>
+#   bash   sbatch_scripts/visual_read/analysis/run_discordant-followup.sh <final run folder>
 # Settings: DATA (default <proj>/data, with demo.csv, demo_AVID_unseen.csv, IDs_reads.csv, AVIDIDs_reads.csv, masks/),
 #           EXT (default AVID_unseen).
 
@@ -33,10 +33,10 @@ module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-h
 mamba activate ai-pet 2>/dev/null || true
 set -o pipefail
 
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then cd .. || exit 1; fi
-[[ -d analysis ]] || { echo "Run from sbatch_scripts or the Auto-rADiology root"; exit 1; }
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/analysis/run_discordant-followup.sh ..."; exit 1; }
 RUN_ARG="$1"
-[[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch run_discordant-followup.sh <final run folder>"; exit 1; }
+[[ -n "$RUN_ARG" ]] || { echo "Usage: sbatch sbatch_scripts/visual_read/analysis/run_discordant-followup.sh <final run folder>"; exit 1; }
 if [[ "$RUN_ARG" = /* ]]; then RUN="$RUN_ARG"; else RUN="$(cd .. && pwd)/results/$RUN_ARG"; fi
 [[ -d "$RUN" ]] || { echo "No such run folder: $RUN"; exit 1; }
 

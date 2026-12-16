@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Combine the chunk folders of submit_vis-occlusion-all.sh into one folder.
+"""Combine the chunk folders of submit_occlusion-all.sh into one folder.
 
 Moves every scan's files from <base>_chunk<k>/ into <base>/ (a scan already in <base> is replaced by the newer
 chunk copy), joins the chunks' summary.csv into <base>/summary.csv (one row per scan), removes the chunk

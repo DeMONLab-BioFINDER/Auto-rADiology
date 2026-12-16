@@ -2,55 +2,51 @@
 # SLURM batch job script for Berzelius
 # Final visual_read model: retrain on the full 80% training pool for a fixed
 # number of epochs, then evaluate once on the untouched 20% hold-out test set.
-# Mirrors submit_mse-final-47.sh (the regional-SUVR final-model workflow):
+# Mirrors submit_suvr-final.sh (the regional-SUVR final-model workflow):
 # Fixed learning rate, no validation set, last epoch kept. The epoch count comes from
 # submit_visual-read-cv5.sh (also fixed LR): its "Median best_epoch across folds" for the
 # same data type. --cls_loss softmax pinned so the head matches that CV run.
 #
-# Usage (from sbatch_scripts, Hopper or Ampere login node):
-#   sbatch submit_visual-read-final.sh <data_type> <epochs> [train_seed]
-#   e.g. sbatch submit_visual-read-final.sh tau_raw_2mm_pts 40
-#        sbatch submit_visual-read-final.sh tau_T1MNI_pts 52
+# Usage (from the Auto-rADiology root, Hopper or Ampere login node):
+#   sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh <data_type> <epochs> [train_seed]
+#   e.g. sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh tau_raw_2mm_pts 40
+#        sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh tau_T1MNI_pts 52
 # epochs = that data type's own "Median best_epoch across folds" from submit_visual-read-cv5.sh.
 # train_seed only changes weight initialisation / shuffling / augmentation; the train/test split
 # stays on --seed 42, so the test set is identical and the runs can be compared scan by scan.
 # Pooling: POOL=attention (or avgmax / topk) instead of global average pooling, with the epochs from
 # the CV run with the same POOL; the run name gets "-<POOL>". e.g.
-#   POOL=attention sbatch submit_visual-read-final.sh tau_T1MNI_pts 17
+#   POOL=attention sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh tau_T1MNI_pts 17
 # NPOOLS=3 (fewer pooling steps, as in the CV run) works the same way; run name gets "-pools3".
 # The AVID and occlusion scripts need the same POOL=... (and NPOOLS=...) to rebuild the model.
 # Rotation augmentation: ROT_AUG="<pitch> <roll> <yaw>" as in the CV run (epochs from that CV run);
 # the run name gets "-rot...". Training only, so the AVID / occlusion scripts need nothing extra.
-#   ROT_AUG="15 3 3" sbatch submit_visual-read-final.sh tau_raw_2mm_pts <epochs>
+#   ROT_AUG="15 3 3" sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh tau_raw_2mm_pts <epochs>
 # EXCLUDE=OASIS leaves that cohort out (as in the CV run with the same EXCLUDE; run name gets "-noOASIS").
 # BALANCE=visual_read: class-balanced sampling as in the CV run with the same BALANCE (run name gets "-classbal"),
 # with the epochs from that CV run, e.g.
-#   POOL=attention BALANCE=visual_read sbatch submit_visual-read-final.sh tau_T1MNI_pts <epochs>
+#   POOL=attention BALANCE=visual_read sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh tau_T1MNI_pts <epochs>
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
 #SBATCH -t 6:00:00
 #SBATCH -J visual-read-final
-#SBATCH -o ../../logs/visual-read-final-slurm-%j.out
-#SBATCH -e ../../logs/visual-read-final-slurm-%j.err
+#SBATCH -o ../logs/visual-read-final-slurm-%j.out
+#SBATCH -e ../logs/visual-read-final-slurm-%j.err
 
 # Load environment
 module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist  # Hopper name, else Ampere
 mamba activate ai-pet
 
-# Determine project root based on current directory
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then
-  cd .. || exit 1
-elif [[ ! -d "sbatch_scripts" ]]; then
-  echo "Error: Must be run from sbatch_scripts or Auto-rADiology root directory"
-  exit 1
-fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh ..."; exit 1; }
+DATA="${DATA:-$(cd .. && pwd)/data}"   # folder with <data_type>/, demo*.csv, masks/
 
 DATASET=Gothenburg
 DATA_TYPE="$1"
 EPOCHS="$2"
 if [[ -z "$DATA_TYPE" || -z "$EPOCHS" ]]; then
-  echo "Usage: sbatch submit_visual-read-final.sh <data_type> <epochs> [train_seed]  (epochs from submit_visual-read-cv5.sh)"
+  echo "Usage: sbatch sbatch_scripts/visual_read/train/submit_visual-read-final.sh <data_type> <epochs> [train_seed]  (epochs from submit_visual-read-cv5.sh)"
   exit 1
 fi
 TRAIN_SEED="${3:-}"
@@ -95,7 +91,7 @@ python ./run.py \
   --no-tune \
   --dataset "$DATASET" \
   --data_type "$DATA_TYPE" \
-  --input_path /proj/berzelius-2024-156/users/x_nadpi/data \
+  --input_path "$DATA" \
   --targets visual_read \
   --stratifycvby site,visual_read \
   --train_size 0.80 \

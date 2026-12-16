@@ -12,9 +12,11 @@ dependencies:
   - tqdm
   - optuna
   - matplotlib
+  - seaborn
   - nibabel
   - nilearn
   - plotly
+  - pytest                   # tests/
   - pip
   - pip:
       - monai>=1.3

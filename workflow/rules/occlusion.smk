@@ -1,4 +1,4 @@
-# Occlusion maps for every scan of each set, split into parallel chunks (submit_vis-occlusion-all.sh does one
+# Occlusion maps for every scan of each set, split into parallel chunks (submit_occlusion-all.sh does one
 # chunk), then merged and summarised as group maps by outcome (Model +/- x Read +/-).
 
 CHUNKS = range(config["occlusion_chunks"])
@@ -22,7 +22,7 @@ rule occlusion_chunk:
     shell:
         f"SLURM_ARRAY_TASK_ID={{wildcards.chunk}} SLURM_ARRAY_TASK_COUNT={config['occlusion_chunks']} "
         f"POOL={config['pool']} DATA_TYPE={config['data_type']} DATASET={{params.dataset}} "
-        f"bash sbatch_scripts/submit_vis-occlusion-all.sh {RUN} 2>&1 | tee {{log}}"
+        f"bash sbatch_scripts/visual_read/occlusion/submit_occlusion-all.sh {RUN} 2>&1 | tee {{log}}"
 
 
 rule occlusion_group_maps:

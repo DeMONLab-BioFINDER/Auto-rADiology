@@ -14,7 +14,7 @@ Outputs: <out>.nii.gz and <out>.png (three middle slices, to check it looks like
 
 Usage (Berzelius):
     python scripts/make_pet_template.py --pkl_dir /proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI \
-        --out /proj/berzelius-2024-156/users/x_nadpi/data/templates/tau_pet_template_mni2mm
+        --out ../data/templates/tau_pet_template_mni2mm
 """
 import argparse
 import pickle

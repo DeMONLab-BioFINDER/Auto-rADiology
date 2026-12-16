@@ -39,10 +39,10 @@ signal. Scans covering less than
 --min_scan_coverage of the brain (scanner field of view cuts off the top of the head) are left out, so a few
 short scans do not remove the top of the brain for everyone; how many is printed.
 
-Usage (Berzelius, a job: the permutations take a while, see sbatch_scripts/submit_voxelwise-stats.sh):
+Usage (Berzelius, a job: the permutations take a while, see sbatch_scripts/visual_read/voxelwise/submit_voxelwise-stats.sh):
     python analysis/voxelwise/voxelwise_stats_visual_read.py <final_run_dir> --set test \\
         --pkl_dir /proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI \\
-        --ref_mask /proj/berzelius-2024-156/users/x_nadpi/data/masks/voi_CerebGry_tau_2mm.nii \\
+        --ref_mask ../data/masks/voi_CerebGry_tau_2mm.nii \\
         [--centaur_dir <folder with Meta_CenTauR.nii.gz, ...> (default: the --ref_mask folder)]
         [--atlas_dir <DK atlas folder>] [--n_perm 5000] [--n_jobs 16]
 Outputs (<run_dir>/figures/voxelwise_stats_<set>/, no IDs): per analysis <name>_t.nii.gz,

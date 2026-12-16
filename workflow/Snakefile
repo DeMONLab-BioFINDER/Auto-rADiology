@@ -4,7 +4,7 @@
 #     -> zero-shot evaluation on each external set
 #     -> occlusion maps of every scan (test + each external set) -> group maps
 #     -> voxelwise statistics (test + each external set)
-#     -> all analyses and figures (sbatch_scripts/run_visual-read-analysis.sh)
+#     -> all analyses and figures (sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh)
 #
 # Run from the Auto-rADiology root, inside tmux (Snakemake keeps running on the login node and submits the jobs):
 #   module load Miniforge3/25.3.1-0 && mamba activate snakemake

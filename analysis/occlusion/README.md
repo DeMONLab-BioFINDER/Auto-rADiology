@@ -4,7 +4,7 @@ Occlusion covers one small block of the scan at a time and checks how much the m
 
 | Script | What it does | Run by |
 |---|---|---|
-| [merge_occlusion_chunks.py](merge_occlusion_chunks.py) | The occlusion maps are made in chunks on several GPUs ([submit_vis-occlusion-all.sh](../../sbatch_scripts/submit_vis-occlusion-all.sh)). This joins the chunks into one set. | Snakemake (occlusion) |
+| [merge_occlusion_chunks.py](merge_occlusion_chunks.py) | The occlusion maps are made in chunks on several GPUs ([submit_occlusion-all.sh](../../sbatch_scripts/visual_read/occlusion/submit_occlusion-all.sh)). This joins the chunks into one set. | Snakemake (occlusion) |
 | [occlusion_group_maps.py](occlusion_group_maps.py) | Average maps per group (e.g. Read +, Read −, Model − / Read +), and how much of the drop falls in each CenTauR region, with tests between groups. | Snakemake (occlusion), run_discordant-followup.sh |
 
 Snakemake runs the whole chain for you (see the main [README](../../README.md)).

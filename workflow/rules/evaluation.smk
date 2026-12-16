@@ -1,5 +1,5 @@
 # Zero-shot evaluation of the final model on each external set (no weight updates), as in
-# submit_val_AVID_unseen_visual-read.sh.
+# submit_visual-read-val-AVID.sh.
 
 
 def external_demographics(wildcards):

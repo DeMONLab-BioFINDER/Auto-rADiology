@@ -1,5 +1,5 @@
 # Voxelwise permutation statistics on SUVR (per set), and every other analysis + figure
-# (sbatch_scripts/run_visual-read-analysis.sh, test set and each external set separately).
+# (sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh, test set and each external set separately).
 
 
 def set_demographics(s):
@@ -56,4 +56,4 @@ rule analysis:
         runtime=120,
     shell:
         f"DEMO={DEMO_POOL} DATA={DATA} EXTS='{' '.join(EXTERNALS)}' "
-        f"bash sbatch_scripts/run_visual-read-analysis.sh {RUN} 2>&1 | tee {{log}}"
+        f"bash sbatch_scripts/visual_read/analysis/run_visual-read-analysis.sh {RUN} 2>&1 | tee {{log}}"

@@ -1,25 +1,23 @@
 #!/bin/bash
 # SLURM batch job script for Berzelius
-# 5-fold CV on the training pool with an untouched 20% hold-out test split
+# Regional SUVR model: 5-fold CV on the 80% training pool, with an untouched 20% hold-out test split.
+#
+# Usage (from the Auto-rADiology root):
+#   sbatch sbatch_scripts/suvr/train/submit_suvr-cv5.sh
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
 #SBATCH -t 12:00:00
 #SBATCH -J mse-cv5
-#SBATCH -o ../../logs/mse-cv5-slurm-%j.out
-#SBATCH -e ../../logs/mse-cv5-slurm-%j.err
+#SBATCH -o ../logs/mse-cv5-slurm-%j.out
+#SBATCH -e ../logs/mse-cv5-slurm-%j.err
 
 # Load environment
-module load Miniforge3/24.7.1-2-hpc1-bdist
+module load Miniforge3/25.3.1-0 2>/dev/null || module load Miniforge3/24.7.1-2-hpc1-bdist  # Hopper name, else Ampere
 mamba activate ai-pet
 
-# Determine project root based on current directory
-if [[ "$(basename "$PWD")" == "sbatch_scripts" ]]; then
-  cd .. || exit 1
-elif [[ ! -d "sbatch_scripts" ]]; then
-  echo "Error: Must be run from sbatch_scripts or Auto-rADiology root directory"
-  exit 1
-fi
+# Run from the Auto-rADiology root (see sbatch_scripts/README.md); SLURM logs go to ../logs (<proj>/logs).
+[[ -f run.py && -d sbatch_scripts ]] || { echo "Run from the Auto-rADiology root, e.g. sbatch sbatch_scripts/suvr/train/submit_suvr-cv5.sh ..."; exit 1; }
 
 RUN_LOG=$(mktemp)
 python "./run.py" \

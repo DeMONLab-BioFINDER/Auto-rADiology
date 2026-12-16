@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Where does the model find its evidence? Group occlusion maps and CenTauR-region shares, from the occlusion
-maps of every scan in a set (submit_vis-occlusion-all.sh + merge_occlusion_chunks.py).
+maps of every scan in a set (submit_occlusion-all.sh + merge_occlusion_chunks.py).
 
 The maps are 'pos vs neg' occlusion in log-odds: how much hiding a patch lowers the model's log-odds of
 "positive" (above 0 = the patch supports positive, below 0 = it supports negative). Log-odds are on the same
