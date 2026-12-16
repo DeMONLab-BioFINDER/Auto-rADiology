@@ -12,6 +12,7 @@ You usually don't run them one by one. [run_visual-read-analysis.sh](../../sbatc
 | [site_breakdown_visual_read.py](site_breakdown_visual_read.py) | Results per site. | run_visual-read-analysis.sh |
 | [analyze_subgroup_performance_visual_read.py](analyze_subgroup_performance_visual_read.py) | Does the model work equally well across diagnosis, age, sex and APOE groups? | run_visual-read-analysis.sh |
 | [regress_model_output_visual_read.py](regress_model_output_visual_read.py) | At the same visual read and the same amount of tau, do other things (Centiloid, APOE, diagnosis) still push the model output up or down? | run_visual-read-analysis.sh |
+| [performance_without_adrc_cohorts_visual_read.py](performance_without_adrc_cohorts_visual_read.py) | Could the same person under two IDs (NACC/SCAN, OASIS-3, ADNI share ADRC volunteers) inflate the test results? Recomputes them without NACC/OASIS-3, and without all three. | by hand |
 | [compare_model_vs_suvr_threshold.py](compare_model_vs_suvr_threshold.py) | Does the model do better than a simple SUVR cut-off (the published CenTauR cut-off, or one fitted on the training scans)? | run_visual-read-analysis.sh |
 
 **Outputs** go into the run folder: `<run>/figures/` for the held-out test set, and `<run>/validation/figures_<set>/` for each external set (e.g. AVID).
