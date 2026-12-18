@@ -7,6 +7,7 @@ These scripts describe the data and the regions. Only `check_excluded_regions.py
 | [describe_dataset.py](describe_dataset.py) | Who is in the data: numbers per site, age, sex, diagnosis, APOE, amyloid, visual read. Plain description, no tests. | run_visual-read-analysis.sh |
 | [check_excluded_regions.py](check_excluded_regions.py) | Does the model use regions that the FDA reading rule says to ignore (mesial temporal, frontal)? | run_visual-read-analysis.sh |
 | [plot_fda_regions.py](plot_fda_regions.py) | A picture of the FDA visual-read regions in MNI space, for figures only (no analysis uses it). Downloads the atlases the first time. | by hand: `python analysis/dataset/plot_fda_regions.py` |
+| [postmortem_overlap.py](postmortem_overlap.py) | How many of our ADNI / NACC subjects have post-mortem (ABC) data? Within one cohort only; counts on screen, no files, no IDs. | by hand, see the script's docstring |
 | [inspect_scans.py](inspect_scans.py) | Look at a few scans by ID: everything known about them, and slices next to a "twin" scan with the same amount of tau but the opposite read. | by hand, see below |
 
 ```bash
