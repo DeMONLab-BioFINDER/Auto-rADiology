@@ -18,6 +18,12 @@ Step 2 - count the overlap:
     python analysis/dataset/postmortem_overlap.py --pm_file ../data/postmortem/<file>.csv --cohort ADNI \\
         --pm_id_col RID --id_rule adni_rid [--abc_cols NPBRAAK NPTHAL NPNEUR] [--run_dir <run>]
 
+The NACC visit file (investigator_nacc*.csv) has a row per visit for EVERY participant, so keep only those
+with an autopsy, or nearly everyone counts as overlap:
+
+    python analysis/dataset/postmortem_overlap.py --pm_file ../data/postmortem/investigator_nacc69.csv \\
+        --cohort NACC --pm_id_col NACCID --keep NACCAUTP=1 [--abc_cols NACCBRAA NPTHAL NACCNEUR NPADNC]
+
 ID rules (applied to both sides, so both end up in the same form):
     exact     trimmed, upper case (e.g. NACC123456 on both sides)
     adni_rid  ADNI PTID "002_S_0413" -> 413; a plain number stays a number (RID)
@@ -50,20 +56,24 @@ def parse_args():
     p.add_argument("--demo_csv", default=None, help="Our demographics csv (default data/demo.csv).")
     p.add_argument("--demo_id_col", default="sID", help="Subject ID column in our csv (default sID).")
     p.add_argument("--abc_cols", nargs="*", default=[], help="Post-mortem columns to tabulate for the overlap.")
+    p.add_argument("--keep", nargs="*", default=[], metavar="COL=VALUE",
+                   help="Keep only post-mortem rows where COL equals VALUE, e.g. NACCAUTP=1 for the NACC visit file, "
+                        "which has every participant, not only those with an autopsy.")
     p.add_argument("--run_dir", default=None, help="Run folder with splits/, to split the overlap by train/test.")
     return p.parse_args()
 
 
-def read_table(path: Path, sheet) -> pd.DataFrame:
+def read_table(path: Path, sheet, columns=None) -> pd.DataFrame:
+    """Reads only `columns` (all if None): the NACC file has hundreds of columns and a row per visit."""
     suffix = path.suffix.lower()
     if suffix in (".xlsx", ".xls"):
         sheet = int(sheet) if str(sheet).isdigit() else sheet
         try:
-            return pd.read_excel(path, sheet_name=sheet, dtype=str)
+            return pd.read_excel(path, sheet_name=sheet, dtype=str, usecols=columns)
         except ImportError:
             raise SystemExit("Reading .xlsx needs openpyxl (conda install openpyxl), or save the sheet as .csv.")
     sep = "\t" if suffix in (".tsv", ".txt") else ","
-    return pd.read_csv(path, sep=sep, dtype=str, low_memory=False)
+    return pd.read_csv(path, sep=sep, dtype=str, low_memory=False, usecols=columns)
 
 
 def id_shape(value) -> str:
@@ -103,10 +113,12 @@ def normalise(series: pd.Series, rule: str) -> pd.Series:
     return series.map(one)
 
 
-def describe(pm: pd.DataFrame, ours: pd.DataFrame, args):
-    print(f"\nPost-mortem file: {len(pm)} rows, {pm.shape[1]} columns")
-    print("  columns: " + ", ".join(map(str, pm.columns)))
-    id_like = [c for c in pm.columns if re.search(r"id|rid|ptid|subj", str(c), re.I)]
+def describe(header: list, ours: pd.DataFrame, args):
+    print(f"\nPost-mortem file: {len(header)} columns")
+    print("  columns: " + ", ".join(map(str, header)))
+    id_like = [c for c in header if re.fullmatch(r"(NACC)?ID|RID|PTID|.*SUBJ.*", str(c), re.I)]
+    pm = read_table(Path(args.pm_file), args.sheet, id_like) if id_like else pd.DataFrame()
+    print(f"  rows: {len(pm)}" if id_like else "  (no ID-like column found; pick one from the list)")
     for c in id_like:
         print_shapes(pm[c], f"column {c}")
     print(f"\nOur csv, {args.cohort} only:")
@@ -123,9 +135,23 @@ def split_ids(run_dir: Path) -> dict[str, set]:
     return out
 
 
-def count(pm: pd.DataFrame, ours: pd.DataFrame, args):
-    if args.pm_id_col not in pm.columns:
-        raise SystemExit(f"--pm_id_col {args.pm_id_col!r} is not a column of the post-mortem file.")
+def count(header: list, ours: pd.DataFrame, args):
+    keep = [k.split("=", 1) for k in args.keep]
+    if any(len(k) != 2 for k in keep):
+        raise SystemExit("--keep takes COL=VALUE, e.g. NACCAUTP=1")
+    wanted = [args.pm_id_col] + [c for c, _ in keep]
+    missing = [c for c in wanted if c not in header]
+    if missing:
+        raise SystemExit(f"Not columns of the post-mortem file: {', '.join(missing)}")
+    abc = [c for c in args.abc_cols if c in header]
+    for c in args.abc_cols:
+        if c not in header:
+            print(f"  note: {c} is not a column of the post-mortem file")
+    pm = read_table(Path(args.pm_file), args.sheet, list(dict.fromkeys(wanted + abc)))
+    for col, value in keep:
+        n_before = pm[col].pipe(len)
+        pm = pm[pm[col].astype(str).str.strip().str.removesuffix(".0") == value.strip()]
+        print(f"  --keep {col}={value}: {len(pm)} of {n_before} post-mortem rows kept")
     pm = pm.assign(_key=normalise(pm[args.pm_id_col], args.id_rule))
     ours = ours.assign(_key=normalise(ours[args.demo_id_col], args.id_rule))
     for label, df in (("post-mortem file", pm), (f"our {args.cohort} rows", ours)):
@@ -163,10 +189,7 @@ def count(pm: pd.DataFrame, ours: pd.DataFrame, args):
             print(f"  in the run's {name:<5} set: {in_set['_key'].nunique()} subjects, {len(in_set)} scans")
 
     pm_hit = pm[pm["_key"].isin(both)].drop_duplicates("_key")
-    for col in args.abc_cols:
-        if col not in pm.columns:
-            print(f"\n  {col}: not a column of the post-mortem file")
-            continue
+    for col in abc:
         counts = pm_hit[col].fillna("<blank>").value_counts().sort_index()
         print(f"\n  {col} among the {len(pm_hit)} overlapping subjects (value: n):")
         print("      " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
@@ -186,12 +209,13 @@ def main():
         sites = ", ".join(sorted(demo["site"].astype(str).unique()))
         raise SystemExit(f"No rows with site starting with {args.cohort!r}. Sites in the csv: {sites}")
 
-    pm = read_table(Path(args.pm_file), args.sheet)
+    header = list(read_table(Path(args.pm_file), args.sheet).columns) if Path(args.pm_file).suffix.lower() in (".xlsx", ".xls") \
+        else list(pd.read_csv(args.pm_file, sep="\t" if Path(args.pm_file).suffix.lower() in (".tsv", ".txt") else ",", nrows=0).columns)
     print(f"Our csv: {demo_path.name}; post-mortem file: {Path(args.pm_file).name}")
     if args.pm_id_col is None:
-        describe(pm, ours, args)
+        describe(header, ours, args)
     else:
-        count(pm, ours, args)
+        count(header, ours, args)
 
 
 if __name__ == "__main__":
