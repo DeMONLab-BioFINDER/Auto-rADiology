@@ -32,6 +32,8 @@ ID rules (applied to both sides, so both end up in the same form):
 With --abc_cols: how the overlapping subjects are spread over the values of each column (NACC-style codes
 such as -4, 8 or 9 usually mean "not assessed"/"missing", so check the data dictionary).
 With --run_dir: the overlap split into the run's training and held-out test sets.
+With --braak_col: visual read x Braak stage, and read + / - x Braak V-VI (the autopsy standard a positive
+flortaucipir read was validated against). No model involved, so train/test does not matter for this table.
 """
 import argparse
 import re
@@ -60,6 +62,8 @@ def parse_args():
                    help="Keep only post-mortem rows where COL equals VALUE, e.g. NACCAUTP=1 for the NACC visit file, "
                         "which has every participant, not only those with an autopsy.")
     p.add_argument("--run_dir", default=None, help="Run folder with splits/, to split the overlap by train/test.")
+    p.add_argument("--braak_col", default=None, help="Braak stage column (NPBRAAK in ADNI, NACCBRAA in NACC): "
+                                                     "adds visual read x Braak stage and x Braak V-VI tables.")
     return p.parse_args()
 
 
@@ -139,7 +143,7 @@ def count(header: list, ours: pd.DataFrame, args):
     keep = [k.split("=", 1) for k in args.keep]
     if any(len(k) != 2 for k in keep):
         raise SystemExit("--keep takes COL=VALUE, e.g. NACCAUTP=1")
-    wanted = [args.pm_id_col] + [c for c, _ in keep]
+    wanted = [args.pm_id_col] + [c for c, _ in keep] + ([args.braak_col] if args.braak_col else [])
     missing = [c for c in wanted if c not in header]
     if missing:
         raise SystemExit(f"Not columns of the post-mortem file: {', '.join(missing)}")
@@ -193,6 +197,49 @@ def count(header: list, ours: pd.DataFrame, args):
         counts = pm_hit[col].fillna("<blank>").value_counts().sort_index()
         print(f"\n  {col} among the {len(pm_hit)} overlapping subjects (value: n):")
         print("      " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
+
+    if args.braak_col:
+        read_vs_braak(pm[pm["_key"].isin(both)], hit, args.braak_col)
+
+
+BRAAK_NAMES = {0: "0", 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI"}
+
+
+def read_vs_braak(pm_both: pd.DataFrame, hit: pd.DataFrame, braak_col: str):
+    """Visual read against Braak stage at autopsy, per scan. Braak V-VI is the autopsy standard a positive
+    flortaucipir read was validated against (FDA approval study). Codes outside 0-6 = not assessed."""
+    stage = pd.to_numeric(pm_both[braak_col], errors="coerce").where(lambda s: s.between(0, 6))
+    per_subject = stage.groupby(pm_both["_key"]).agg(["nunique", "max"])
+    n_differ = (per_subject["nunique"] > 1).sum()
+    if n_differ:
+        print(f"\n  note: {n_differ} subjects have different {braak_col} values in different rows; the highest is used")
+    braak = per_subject["max"]
+
+    scans = hit.assign(_braak=hit["_key"].map(braak),
+                       _read=pd.to_numeric(hit["visual_read"], errors="coerce").map({0: "read -", 1: "read +"}))
+    scans = scans[scans["_read"].notna()]
+    stage_label = scans["_braak"].map(BRAAK_NAMES).fillna("not assessed")
+    order = [v for v in list(BRAAK_NAMES.values()) + ["not assessed"] if v in set(stage_label)]
+
+    print(f"\n  Visual read x Braak stage ({braak_col}), scans:")
+    by_stage = pd.crosstab(scans["_read"], stage_label).reindex(index=["read -", "read +"], columns=order, fill_value=0)
+    print(_indent(by_stage))
+
+    known = scans[scans["_braak"].notna()]
+    group = known["_braak"].ge(5).map({True: "Braak V-VI", False: "Braak 0-IV"})
+    table = pd.crosstab(known["_read"], group).reindex(index=["read -", "read +"],
+                                                         columns=["Braak 0-IV", "Braak V-VI"], fill_value=0)
+    agree = table.loc["read -", "Braak 0-IV"] + table.loc["read +", "Braak V-VI"]
+    print(f"\n  Visual read x Braak V-VI ({len(known)} scans with a Braak stage):")
+    print(_indent(table))
+    print(f"  read agrees with Braak V-VI vs 0-IV: {agree} of {len(known)}")
+    print(f"    read + with Braak 0-IV: {table.loc['read +', 'Braak 0-IV']}   "
+          f"read - with Braak V-VI: {table.loc['read -', 'Braak V-VI']}")
+
+
+def _indent(df: pd.DataFrame) -> str:
+    df = df.rename_axis(index=None, columns=None)
+    return "\n".join("      " + line for line in df.to_string().splitlines())
 
 
 def main():
