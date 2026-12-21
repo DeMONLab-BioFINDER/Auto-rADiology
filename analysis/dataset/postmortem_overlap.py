@@ -34,6 +34,9 @@ such as -4, 8 or 9 usually mean "not assessed"/"missing", so check the data dict
 With --run_dir: the overlap split into the run's training and held-out test sets.
 With --braak_col: visual read x Braak stage, and read + / - x Braak V-VI (the autopsy standard a positive
 flortaucipir read was validated against). No model involved, so train/test does not matter for this table.
+With --braak_col and --oof_run / --test_run: the same for the model, using only predictions from a model that
+never trained on the person (frozen model on its test set, CV out-of-fold on its training pool), plus a case
+list without IDs (Braak stage, read, model, probability, confidence band).
 """
 import argparse
 import re
@@ -62,6 +65,10 @@ def parse_args():
                    help="Keep only post-mortem rows where COL equals VALUE, e.g. NACCAUTP=1 for the NACC visit file, "
                         "which has every participant, not only those with an autopsy.")
     p.add_argument("--run_dir", default=None, help="Run folder with splits/, to split the overlap by train/test.")
+    p.add_argument("--oof_run", default=None, help="CV run folder with oof_predictions.csv (needs --braak_col): "
+                                                   "model predictions for the training pool.")
+    p.add_argument("--test_run", default=None, help="Frozen run folder (needs --braak_col): its held-out test "
+                                                    "predictions, and its training pool to check the CV run against.")
     p.add_argument("--braak_col", default=None, help="Braak stage column (NPBRAAK in ADNI, NACCBRAA in NACC): "
                                                      "adds visual read x Braak stage and x Braak V-VI tables.")
     return p.parse_args()
@@ -199,7 +206,9 @@ def count(header: list, ours: pd.DataFrame, args):
         print("      " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
 
     if args.braak_col:
-        read_vs_braak(pm[pm["_key"].isin(both)], hit, args.braak_col)
+        scans = read_vs_braak(pm[pm["_key"].isin(both)], hit, args.braak_col)
+        if args.oof_run or args.test_run:
+            model_vs_braak(scans, args)
 
 
 BRAAK_NAMES = {0: "0", 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI"}
@@ -235,6 +244,96 @@ def read_vs_braak(pm_both: pd.DataFrame, hit: pd.DataFrame, braak_col: str):
     print(f"  read agrees with Braak V-VI vs 0-IV: {agree} of {len(known)}")
     print(f"    read + with Braak 0-IV: {table.loc['read +', 'Braak 0-IV']}   "
           f"read - with Braak V-VI: {table.loc['read -', 'Braak V-VI']}")
+    return scans
+
+
+def load_unseen_predictions(args) -> pd.DataFrame:
+    """One prediction per scan from a model that never trained on it: the frozen run's held-out test predictions
+    (--test_run), and for the training pool the CV run's out-of-fold predictions (--oof_run; each scan predicted
+    by the fold model that left it out). The CV only covers the training pool, so the two do not overlap."""
+    parts = []
+    if args.test_run:
+        run = Path(args.test_run)
+        f = run / "validation" / "Gothenburg" / "Test_Gothenburg_results.csv"
+        if not f.exists():
+            f = run / "evaluation" / "Gothenburg" / "Eval_Gothenburg_results.csv"
+        if not f.exists():
+            raise SystemExit(f"No held-out test predictions in {run}/validation/Gothenburg or evaluation/Gothenburg")
+        parts.append(pd.read_csv(f)[["ID_ind", "prob", "pred"]].assign(source="frozen model, test set"))
+    if args.oof_run:
+        f = Path(args.oof_run) / "oof_predictions.csv"
+        if not f.exists():
+            raise SystemExit(f"No oof_predictions.csv in {args.oof_run}")
+        parts.append(pd.read_csv(f)[["ID_ind", "prob", "pred"]].assign(source="CV out-of-fold"))
+        check_same_pool(pd.read_csv(f)["ID_ind"], args.test_run)
+    preds = pd.concat(parts, ignore_index=True)
+    preds["ID_ind"] = preds["ID_ind"].astype(str)
+    if preds["ID_ind"].duplicated().any():
+        raise SystemExit(f"{preds['ID_ind'].duplicated().sum()} scans have predictions in both runs: "
+                         "the CV run does not use the frozen run's training pool")
+    return preds
+
+
+def check_same_pool(oof_ids: pd.Series, test_run):
+    """The out-of-fold predictions only stand in for the frozen model if the CV ran on the same training pool."""
+    if not test_run:
+        print("\n  note: without --test_run, cannot check that the CV run used the frozen model's training pool")
+        return
+    f = Path(test_run) / "splits" / "train_subjects.csv"
+    if not f.exists():
+        print(f"\n  note: no {f.name} in the frozen run, cannot check the CV run's training pool")
+        return
+    train = set(pd.read_csv(f, usecols=["ID"])["ID"].astype(str))
+    oof = set(oof_ids.astype(str))
+    print(f"\n  CV run vs frozen model's training pool: {len(oof & train)} scans in both, "
+          f"{len(oof - train)} only in the CV run, {len(train - oof)} only in the frozen training pool")
+    if oof != train:
+        print("  WARNING: not the same training pool; the out-of-fold predictions may come from another split or recipe")
+
+
+def confidence_band(prob: float) -> str:
+    """The pre-specified bands of the confidence analysis (Oct 2026)."""
+    if prob >= 0.9 or prob <= 0.1:
+        return "confident"
+    if 0.3 <= prob <= 0.7:
+        return "uncertain"
+    return "moderate"
+
+
+def model_vs_braak(scans: pd.DataFrame, args):
+    preds = load_unseen_predictions(args)
+    df = scans.assign(ID_ind=scans["ID"].astype(str)).merge(preds, on="ID_ind", how="left")
+    missing = df["prob"].isna().sum()
+    print(f"\n  Model predictions (never trained on the person): "
+          + ", ".join(f"{k} {v}" for k, v in df["source"].value_counts().items())
+          + (f", none for {missing}" if missing else ""))
+    df = df[df["prob"].notna() & df["_braak"].notna()].copy()
+    if df.empty:
+        return
+    df["_model"] = df["pred"].astype(int).map({0: "model -", 1: "model +"})
+    df["_path"] = df["_braak"].ge(5).map({True: "Braak V-VI", False: "Braak 0-IV"})
+
+    table = pd.crosstab(df["_model"], df["_path"]).reindex(index=["model -", "model +"],
+                                                           columns=["Braak 0-IV", "Braak V-VI"], fill_value=0)
+    agree = table.loc["model -", "Braak 0-IV"] + table.loc["model +", "Braak V-VI"]
+    print(f"\n  Model (prob > 0.5) x Braak V-VI ({len(df)} scans):")
+    print(_indent(table))
+    print(f"  model agrees with Braak V-VI vs 0-IV: {agree} of {len(df)}")
+
+    both = pd.crosstab(df["_read"] + " / " + df["_model"], df["_path"]).reindex(
+        index=[f"{r} / {m}" for r in ("read -", "read +") for m in ("model -", "model +")],
+        columns=["Braak 0-IV", "Braak V-VI"], fill_value=0)
+    print("\n  Read and model together x Braak V-VI:")
+    print(_indent(both))
+
+    df["_stage"] = df["_braak"].astype(int).map(BRAAK_NAMES)
+    df["_band"] = df["prob"].map(confidence_band)
+    cases = (df.sort_values(["_braak", "prob"])
+               [["_stage", "_read", "_model", "prob", "_band", "source"]]
+               .rename(columns={"_stage": "Braak", "_read": "read", "_model": "model", "_band": "confidence"}))
+    cases["prob"] = cases["prob"].round(3)
+    print("\n  Every scan, by Braak stage (no IDs):")
+    print("\n".join("      " + line for line in cases.to_string(index=False).splitlines()))
 
 
 def _indent(df: pd.DataFrame) -> str:
