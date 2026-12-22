@@ -16,7 +16,7 @@ Usage:
 Outputs (<run_dir>/analysis/<set>/performance/performance_summary/, the external set's folder when it is included; no IDs):
     performance_summary.csv   one row per set
     per_cohort.csv            one row per cohort (and the external set)
-    roc_test_avid.png         ROC curves of both sets, 0.5 cut-off marked, MetaTemporal SUVR as dashed baseline
+    roc_<sets>.png            e.g. roc_test.png, roc_test_avid.png, roc_test_oasis.png: ROC curves of the sets, 0.5 cut-off marked, MetaTemporal SUVR as dashed baseline
     forest_per_cohort.png     agreement with read + / read - per cohort, 95% CIs
 """
 import argparse
@@ -190,9 +190,10 @@ def main():
     summary = pd.DataFrame({w: summarise(d, args.n_boot) for w, d in sets.items()}).T
     summary.index.name = "set"
     pc = per_cohort(sets)
-    summary.to_csv(out / "performance_summary.csv")
-    pc.to_csv(out / "per_cohort.csv", index=False)
-    roc_figure(sets, summary, out / "roc_test_avid.png")
+    tag = {"test": "test", "avid": set_folder(args.ext_dataset)}  # saved files say the real set (e.g. oasis), not 'avid'
+    summary.rename(index=tag).to_csv(out / "performance_summary.csv")
+    pc.assign(set=pc["set"].map(tag)).to_csv(out / "per_cohort.csv", index=False)
+    roc_figure(sets, summary, out / f"roc_{'_'.join(tag[w] for w in args.sets)}.png")
     forest_figure(pc, out / "forest_per_cohort.png")
 
     for w, r in summary.iterrows():

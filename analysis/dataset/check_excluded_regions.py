@@ -44,7 +44,7 @@ import pandas as pd
 import statsmodels.api as sm
 
 from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
-from analysis.common.paths import find_demo_csv, resolve_path, PROJ, REPO
+from analysis.common.paths import find_demo_csv, resolve_path, set_folder, PROJ, REPO
 
 POSTERIOR = ["MetaTemporal", "TemporoParietal"]
 EXCLUDED = ["MesialTemporal", "Frontal"]
@@ -194,7 +194,8 @@ def main():
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    name = "_".join(args.labels) + ("" if sets == ["oof"] else "_" + "-".join(sets))
+    tag = {"oof": "oof", "test": "test", "avid": set_folder(args.ext_dataset)}  # file names say the real set (e.g. oasis)
+    name = "_".join(args.labels) + ("" if sets == ["oof"] else "_" + "-".join(tag[s] for s in sets))
     table.to_csv(out / f"{name}.csv")
     ors.to_csv(out / f"{name}_odds_ratios.csv")
     print(f"\nSaved {out / name}.csv and {name}_odds_ratios.csv")

@@ -254,8 +254,8 @@ tau_fake-attention-noOASIS-final/analysis/oasis/dataset/dataset_description/data
 tau_fake-attention-noOASIS-final/analysis/oasis/dataset/dataset_description/dataset_read_positive_rates.csv
 tau_fake-attention-noOASIS-final/analysis/oasis/dataset/dataset_description/dataset_read_positive_rates.png
 tau_fake-attention-noOASIS-final/analysis/oasis/dataset/dataset_description/dataset_table1_by_site.csv
-tau_fake-attention-noOASIS-final/analysis/oasis/dataset/excluded_regions/model_avid.csv
-tau_fake-attention-noOASIS-final/analysis/oasis/dataset/excluded_regions/model_avid_odds_ratios.csv
+tau_fake-attention-noOASIS-final/analysis/oasis/dataset/excluded_regions/model_oasis.csv
+tau_fake-attention-noOASIS-final/analysis/oasis/dataset/excluded_regions/model_oasis_odds_ratios.csv
 tau_fake-attention-noOASIS-final/analysis/oasis/discordant/asymmetry/asymmetry.png
 tau_fake-attention-noOASIS-final/analysis/oasis/discordant/asymmetry/asymmetry_per_scan.csv
 tau_fake-attention-noOASIS-final/analysis/oasis/discordant/asymmetry/asymmetry_tests.csv
@@ -311,7 +311,7 @@ tau_fake-attention-noOASIS-final/analysis/oasis/ohbm2027/figure1_universal_oasis
 tau_fake-attention-noOASIS-final/analysis/oasis/performance/performance_summary/forest_per_cohort.png
 tau_fake-attention-noOASIS-final/analysis/oasis/performance/performance_summary/per_cohort.csv
 tau_fake-attention-noOASIS-final/analysis/oasis/performance/performance_summary/performance_summary.csv
-tau_fake-attention-noOASIS-final/analysis/oasis/performance/performance_summary/roc_test_avid.png
+tau_fake-attention-noOASIS-final/analysis/oasis/performance/performance_summary/roc_test_oasis.png
 tau_fake-attention-noOASIS-final/analysis/oasis/performance/regressions/regressions_oasis.csv
 tau_fake-attention-noOASIS-final/analysis/oasis/performance/regressions/regressions_oasis.png
 tau_fake-attention-noOASIS-final/analysis/oasis/performance/visual_read_agreement_by_cl.png
@@ -435,7 +435,7 @@ tau_fake-attention-noOASIS-final/analysis/test/ohbm2027/figure1_universal_number
 tau_fake-attention-noOASIS-final/analysis/test/performance/performance_summary/forest_per_cohort.png
 tau_fake-attention-noOASIS-final/analysis/test/performance/performance_summary/per_cohort.csv
 tau_fake-attention-noOASIS-final/analysis/test/performance/performance_summary/performance_summary.csv
-tau_fake-attention-noOASIS-final/analysis/test/performance/performance_summary/roc_test_avid.png
+tau_fake-attention-noOASIS-final/analysis/test/performance/performance_summary/roc_test.png
 tau_fake-attention-noOASIS-final/analysis/test/performance/regressions/regressions_test.csv
 tau_fake-attention-noOASIS-final/analysis/test/performance/regressions/regressions_test.png
 tau_fake-attention-noOASIS-final/analysis/test/performance/visual_read_agreement_by_cl.png
