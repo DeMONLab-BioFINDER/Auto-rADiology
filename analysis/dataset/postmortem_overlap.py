@@ -69,6 +69,9 @@ def parse_args():
                                                    "model predictions for the training pool.")
     p.add_argument("--test_run", default=None, help="Frozen run folder (needs --braak_col): its held-out test "
                                                     "predictions, and its training pool to check the CV run against.")
+    p.add_argument("--death_age_col", default=None, help="Age-at-death column (NPDAGE in ADNI, NACCDAGE in NACC; "
+                                                         "needs --braak_col): years from scan to death = age at death "
+                                                         "- our `age` (whole years at death, so about +-1 year).")
     p.add_argument("--braak_col", default=None, help="Braak stage column (NPBRAAK in ADNI, NACCBRAA in NACC): "
                                                      "adds visual read x Braak stage and x Braak V-VI tables.")
     return p.parse_args()
@@ -150,7 +153,8 @@ def count(header: list, ours: pd.DataFrame, args):
     keep = [k.split("=", 1) for k in args.keep]
     if any(len(k) != 2 for k in keep):
         raise SystemExit("--keep takes COL=VALUE, e.g. NACCAUTP=1")
-    wanted = [args.pm_id_col] + [c for c, _ in keep] + ([args.braak_col] if args.braak_col else [])
+    wanted = ([args.pm_id_col] + [c for c, _ in keep] + ([args.braak_col] if args.braak_col else [])
+              + ([args.death_age_col] if args.death_age_col else []))
     missing = [c for c in wanted if c not in header]
     if missing:
         raise SystemExit(f"Not columns of the post-mortem file: {', '.join(missing)}")
@@ -206,7 +210,7 @@ def count(header: list, ours: pd.DataFrame, args):
         print("      " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
 
     if args.braak_col:
-        scans = read_vs_braak(pm[pm["_key"].isin(both)], hit, args.braak_col)
+        scans = read_vs_braak(pm[pm["_key"].isin(both)], hit, args.braak_col, args.death_age_col)
         if args.oof_run or args.test_run:
             model_vs_braak(scans, args)
 
@@ -214,7 +218,21 @@ def count(header: list, ours: pd.DataFrame, args):
 BRAAK_NAMES = {0: "0", 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI"}
 
 
-def read_vs_braak(pm_both: pd.DataFrame, hit: pd.DataFrame, braak_col: str):
+def years_to_death(pm_both: pd.DataFrame, hit: pd.DataFrame, death_age_col: str) -> pd.Series:
+    """Years from scan to death per scan: age at death (post-mortem file) - age at scan (our `age`).
+    Ages at death outside 40-120 are treated as missing codes (e.g. NACC -4, 888, 999)."""
+    death = pd.to_numeric(pm_both[death_age_col], errors="coerce").where(lambda a: a.between(40, 120))
+    death = death.groupby(pm_both["_key"]).max()
+    years = hit["_key"].map(death) - pd.to_numeric(hit["age"], errors="coerce")
+    known = years.dropna()
+    print(f"\n  Years from scan to death ({death_age_col} - age at scan; about +-1 year), {len(known)} of {len(hit)} scans:")
+    if len(known):
+        print(f"      median {known.median():.1f}, range {known.min():.1f} to {known.max():.1f}; "
+              f"< 0 (death before scan, so check the ages): {(known < -1).sum()}")
+    return years
+
+
+def read_vs_braak(pm_both: pd.DataFrame, hit: pd.DataFrame, braak_col: str, death_age_col: str | None = None):
     """Visual read against Braak stage at autopsy, per scan. Braak V-VI is the autopsy standard a positive
     flortaucipir read was validated against (FDA approval study). Codes outside 0-6 = not assessed."""
     stage = pd.to_numeric(pm_both[braak_col], errors="coerce").where(lambda s: s.between(0, 6))
@@ -227,6 +245,8 @@ def read_vs_braak(pm_both: pd.DataFrame, hit: pd.DataFrame, braak_col: str):
     scans = hit.assign(_braak=hit["_key"].map(braak),
                        _read=pd.to_numeric(hit["visual_read"], errors="coerce").map({0: "read -", 1: "read +"}))
     scans = scans[scans["_read"].notna()]
+    if death_age_col:
+        scans["_years"] = years_to_death(pm_both, scans, death_age_col)
     stage_label = scans["_braak"].map(BRAAK_NAMES).fillna("not assessed")
     order = [v for v in list(BRAAK_NAMES.values()) + ["not assessed"] if v in set(stage_label)]
 
@@ -328,10 +348,13 @@ def model_vs_braak(scans: pd.DataFrame, args):
 
     df["_stage"] = df["_braak"].astype(int).map(BRAAK_NAMES)
     df["_band"] = df["prob"].map(confidence_band)
-    cases = (df.sort_values(["_braak", "prob"])
-               [["_stage", "_read", "_model", "prob", "_band", "source"]]
-               .rename(columns={"_stage": "Braak", "_read": "read", "_model": "model", "_band": "confidence"}))
+    cols = ["_stage", "_read", "_model", "prob", "_band"] + (["_years"] if "_years" in df.columns else []) + ["source"]
+    cases = (df.sort_values(["_braak", "prob"])[cols]
+               .rename(columns={"_stage": "Braak", "_read": "read", "_model": "model", "_band": "confidence",
+                                "_years": "years to death"}))
     cases["prob"] = cases["prob"].round(3)
+    if "years to death" in cases.columns:
+        cases["years to death"] = cases["years to death"].round(1)
     print("\n  Every scan, by Braak stage (no IDs):")
     print("\n".join("      " + line for line in cases.to_string(index=False).splitlines()))
 
