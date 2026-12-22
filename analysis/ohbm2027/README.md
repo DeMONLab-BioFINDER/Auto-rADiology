@@ -7,7 +7,7 @@ The submitted text is in Notion ("OHBM 2027 abstract final").
 from `results_plotting/` to `analysis/<topic>/`. The tests in `tests/` show that the moved code gives the same
 numbers.
 
-**Model and data:** the noOASIS run, `<proj>/results/tau_T1MNI_pts-attention-noOASIS-final` on Berzelius.
+**Model and data:** the noOASIS run, `<proj>/results/visual_read/snakemake/tau_T1MNI_pts-attention-noOASIS-final` on Berzelius.
 - Training cohorts: ADNI, A4, NACC, HABS and Geneva, split 80/20 into training and held-out test.
 - External set: OASIS-3, left out entirely.
 - Input: MNI images (`tau_T1MNI_pts`); attention pooling; a scan is called positive when the probability is above 0.5.
@@ -32,7 +32,7 @@ python analysis/voxelwise/voxelwise_visual_read.py --pkl_dir /proj/berzelius-202
 # 3. Figure 2 (the command used for the submitted figure, from the shell history)
 python analysis/ohbm2027/ohbm_figure_occlusion.py <run> --with_shares --centaur_dir <data>/masks \
     --outlines universal --tau_min 0.25 \
-    --tau_mean <proj>/results/voxelwise/suvr_voi_CerebGry_tau_2mm/difference_read_pos_minus_neg.nii.gz
+    --tau_mean <proj>/results/checks/voxelwise/suvr_voi_CerebGry_tau_2mm/difference_read_pos_minus_neg.nii.gz
 ```
 
 Figure 1 comes out of step 1: the analysis driver runs `ohbm_figure1.py --sets avid` for each external set, which

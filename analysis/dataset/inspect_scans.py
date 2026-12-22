@@ -20,7 +20,7 @@ Usage (Berzelius, from the repo):
     python analysis/dataset/inspect_scans.py 54 235 16 \\
         --input_path ../data --data_type tau_T1MNI_pts \\
         --runs <run_dir> [<run_dir> ...] --labels s42 s7
-Outputs (default <proj_path>/results/scan_inspection/<data_type>, outside the repo).
+Outputs (default <proj_path>/results/checks/scan_inspection/<data_type>, outside the repo).
 """
 import argparse
 import json
@@ -63,7 +63,7 @@ def parse_args():
     if len(args.labels) != len(args.runs):
         p.error("--labels needs one name per run")
     if args.out_dir is None:
-        args.out_dir = str(repo.parent / "results" / "scan_inspection" / args.data_type)
+        args.out_dir = str(repo.parent / "results" / "checks" / "scan_inspection" / args.data_type)
     return args
 
 

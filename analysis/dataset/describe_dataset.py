@@ -5,7 +5,7 @@ Covers diagnosis, amyloid status, APOE e4, sex, site, age (and Centiloid / CDR-S
 plus the visual read itself. Uses the whole dataset; with --run_dir, also the training and
 held-out test sets of that run.
 
-Outputs (default <run_dir>/analysis/test/dataset/dataset_description with --run_dir, else <proj_path>/results/dataset_description;
+Outputs (default <run_dir>/analysis/test/dataset/dataset_description with --run_dir, else <proj_path>/results/checks/dataset_description;
 outside the repo either way):
     dataset_associations.png / .csv      - how strongly each pair of variables goes together, 0 (unrelated)
                                            to 1 (one fully determines the other): Cramér's V for two
@@ -52,7 +52,7 @@ def parse_args():
     parser.add_argument("--demo_csv", default=None, help="Demographics csv for the whole dataset (default: data/demo.csv).")
     parser.add_argument("--run_dir", default=None, help="Run directory with splits/, for the training vs test comparison.")
     parser.add_argument("--female_code", type=float, default=2, help="Value of `gender` meaning female.")
-    parser.add_argument("--out_dir", default=None, help="Output directory (default: <run_dir>/analysis/test/dataset/dataset_description, or <proj_path>/results/dataset_description without --run_dir).")
+    parser.add_argument("--out_dir", default=None, help="Output directory (default: <run_dir>/analysis/test/dataset/dataset_description, or <proj_path>/results/checks/dataset_description without --run_dir).")
     return parser.parse_args()
 
 
@@ -291,7 +291,7 @@ def main():
     elif args.run_dir:
         out_dir = analysis_dir(Path(args.run_dir).resolve(), "test", "dataset") / "dataset_description"
     else:
-        out_dir = PROJ / "results" / "dataset_description"
+        out_dir = PROJ / "results" / "checks" / "dataset_description"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     mats, assoc_rows = {}, []

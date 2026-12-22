@@ -39,8 +39,20 @@ The code expects a project folder with the data and results next to the reposito
 <proj>/
 ├── Auto-rADiology/   this repository
 ├── data/             images and tables (see Data)
-└── results/          one folder per run, written by the code
+└── results/          written by the code (outside the repository on purpose)
+    ├── visual_read/
+    │   ├── thesis_models/              the models in the thesis, each with its CV
+    │   ├── snakemake/                  runs made by the workflow (+ workflow_logs/)
+    │   └── experiments/<data_type>/    every other run: <tag>_<date>_<time>
+    ├── suvr/thesis_models/, suvr/experiments/
+    ├── checks/                         dataset and image checks
+    ├── comparisons/                    comparisons between runs
+    └── fda_regions/                    FDA reading regions (plot_fda_regions.py)
 ```
+
+`run.py` names a run `<visual_read|suvr>/experiments/<data_type>/<tag>_<date>_<time>` (tag = `--model_name_extra`),
+or `--run_name` if given. Each run's full settings are in its `RUN_INFO.txt`. Runs made before 22 Dec 2026 had long
+names; `results/RUN_NAMES.csv` lists old name → new place (`scripts/reorganize_results.py`).
 
 | In this repository | What |
 | --- | --- |
@@ -91,7 +103,7 @@ snakemake --profile workflow/profiles/berzelius           # run it
 
 Two set-ups:
 
-| | Command | Training | External sets | Run folder |
+| | Command | Training | External sets | Run folder (in `results/visual_read/snakemake/`) |
 | --- | --- | --- | --- | --- |
 | One cohort held out (default, OHBM abstract) | as above (`exclude: OASIS`) | all cohorts but OASIS-3 | OASIS-3, AVID | `<data_type>-attention-noOASIS-final` |
 | Regular split | add `--config exclude=""` | all cohorts | AVID | `<data_type>-attention-main-final` |
@@ -106,7 +118,7 @@ python analysis/dataset/plot_fda_regions.py     # FDA reading regions + atlases,
 After a failure, run the same command again: only what is missing reruns. On Berzelius, Snakemake decides by file dates
 only (`rerun-triggers: mtime` in the profile): editing a rule's text never reruns finished steps. To rerun a step on
 purpose after changing it, add `--forcerun <rule>`. The commands of every step are in
-`workflow/rules/` and its logs in `<proj>/results/workflow_logs/`.
+`workflow/rules/` and its logs in `<proj>/results/visual_read/snakemake/workflow_logs/`.
 
 The scripts in [sbatch_scripts/visual_read/train/](sbatch_scripts/visual_read/train/) run single steps (CV, final
 model, AVID evaluation) by hand. They are for one-off variants (other inputs, pooling, augmentation); their defaults

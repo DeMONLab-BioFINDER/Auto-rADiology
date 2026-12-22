@@ -33,7 +33,7 @@ All runs must have the same scans.
 Usage:
     python analysis/dataset/check_excluded_regions.py <run> [<run> ...] --labels avg attention
     python analysis/dataset/check_excluded_regions.py <final_avg> <final_att> --labels avg attention --sets test avid
-Outputs: <proj_path>/results/excluded_regions/<labels>[_<sets>].csv and _odds_ratios.csv (outside the repo; no IDs).
+Outputs: <proj_path>/results/checks/excluded_regions/<labels>[_<sets>].csv and _odds_ratios.csv (outside the repo; no IDs).
 """
 import argparse
 import warnings
@@ -61,7 +61,7 @@ def parse_args():
                    help="Which predictions to use; several are pooled (see above).")
     p.add_argument("--ext_dataset", default="AVID_unseen", help="External dataset name used by run_val.py.")
     p.add_argument("--ext_demo_csv", default=None, help="SUVR csv for the external set (default data/demo_<ext_dataset>.csv).")
-    p.add_argument("--out_dir", default=str(repo.parent / "results" / "excluded_regions"))
+    p.add_argument("--out_dir", default=str(repo.parent / "results" / "checks" / "excluded_regions"))
     args = p.parse_args()
     args.labels = args.labels or [f"run{i + 1}" for i in range(len(args.runs))]
     if len(args.labels) != len(args.runs):

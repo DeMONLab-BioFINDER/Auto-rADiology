@@ -12,7 +12,7 @@ pool: attention            # pooling before the classifier head (avg, attention,
 
 # Folders, relative to the Auto-rADiology repository (run Snakemake from there)
 data: ../data              # demo.csv, demo_<external>.csv, reader-vote files, masks/, <data_type>/
-results: ../results        # run folders (the same place run.py writes to)
+results: ../results/visual_read/snakemake   # run folders + workflow_logs/ (thesis template runs: ../results/visual_read/thesis_models)
 pkl_dir: /proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI   # original MNI images (SUVR analyses)
 fda_regions: ../results/fda_regions/fda_regions_MNI152NLin2009cAsym.nii.gz
 

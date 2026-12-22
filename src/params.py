@@ -14,8 +14,8 @@ def parse_arguments():
     parser.add_argument("--model", type=str, default="CNN3D", help="Class name in models.py (e.g., CNN3D, UNet3D, ResNet50_3D, DenseNet121_3D...)")
     parser.add_argument('--model_name_extra', type=str, default="", help='Extra name to be used as the result folder name. E.g. parameters or others tests names')
     parser.add_argument('--run_name', type=str, default="",
-                        help="Fixed name for the run folder in <proj_path>/results (instead of the name built from the settings "
-                             "plus a timestamp), so a workflow (workflow/Snakefile) knows where the outputs land.")
+                        help="Fixed name (or path) for the run folder in <proj_path>/results, e.g. visual_read/snakemake/<name> "
+                             "(instead of <visual_read|suvr>/experiments/<data_type>/<tag>_<timestamp>), so a workflow (workflow/Snakefile) knows where the outputs land.")
     parser.add_argument('--exclude_sites', nargs='*', default=[],
                         help="Cohorts (values of the 'site' column) left out of training, validation and test entirely, "
                              "e.g. --exclude_sites OASIS to keep OASIS as an external set (evaluated with run_val.py "
@@ -198,9 +198,7 @@ def make_output_dir(args, proj_path, script_path):
             tune = f'hypertune-optuna-{args.n_trials}trials'
         else:
             tune = format_split_tag(args.train_size, args.val_size, args.test_size)
-        extra_cl = f'extra-lastlayer-input-{args.input_cl}' if args.input_cl else ''
-        args.output_name = args.run_name or "_".join(s for s in [args.data_type, args.dataset, args.model, args.targets, tune, f"stratify-{args.stratifycvby}", args.model_name_extra, extra_cl, args.output_date_time] if s)
-        # "_".join([args.model, args.targets, tune, f'stratify-{args.stratifycvby}', args.model_name_extra, extra_cl, args.output_date_time])
+        args.output_name = args.run_name or default_run_name(args, tune)
         args.output_path = os.path.join(proj_path, "results", args.output_name)
 
     # Create output directory
@@ -208,6 +206,27 @@ def make_output_dir(args, proj_path, script_path):
     print(f"Output directory created at: {args.output_path}")
 
     return args
+
+
+def default_run_name(args, tune: str) -> str:
+    """Run folder under <proj_path>/results when --run_name isn't given:
+    <visual_read|suvr>/experiments/<data_type>/<tag>_<date>_<time>, e.g.
+    visual_read/experiments/tau_T1MNI_pts/final-17-attention_20261104_160037.
+    tag = --model_name_extra (without a leading 'visual-read-'), else the split / tuning tag; plus the dataset if it
+    isn't Gothenburg and the extra last-layer input if any. The full settings are in the run's RUN_INFO.txt."""
+    task = "visual_read" if "visual_read" in args.targets.split(",") else "suvr"
+    extra = args.model_name_extra
+    for prefix in ("visual-read-", "visual_read_"):
+        if extra.startswith(prefix):
+            extra = extra[len(prefix):]
+    parts = [extra or tune]
+    if args.tune and extra:
+        parts.append(tune)
+    if args.dataset != "Gothenburg":
+        parts.append(args.dataset)
+    if args.input_cl:
+        parts.append(f"input-{args.input_cl}")
+    return f"{task}/experiments/{args.data_type}/{'-'.join(parts)}_{args.output_date_time}"
 
 
 def format_split_tag(train_size: float, val_size: float, test_size: float) -> str:

@@ -24,7 +24,7 @@ scanners cut off the top of the head, so a voxel is averaged only over the scans
 and is kept only if at least --min_coverage of each group has data there, and it is inside nilearn's
 MNI152 brain mask.
 
-Outputs (default <proj_path>/results/voxelwise/<data_type or suvr_<mask>>, outside the repo; no IDs):
+Outputs (default <proj_path>/results/checks/voxelwise/<data_type or suvr_<mask>>, outside the repo; no IDs):
   mean_read_negative.nii.gz, mean_read_positive.nii.gz, difference_read_pos_minus_neg.nii.gz,
   coverage.nii.gz (share of all scans with data per voxel), group_counts.csv (n per site and read),
   colour_scales.json (the one colour range per map used by every PNG and HTML: means 0 to the 99.5th
@@ -89,7 +89,7 @@ def parse_args():
     if args.out_dir is None:
         name = f"suvr_{Path(args.ref_mask).name.split('.')[0]}" if args.ref_mask else args.data_type
         suffix = f"_fwhm{args.smooth_fwhm:g}" if args.smooth_fwhm else ""
-        args.out_dir = str(repo.parent / "results" / "voxelwise" / f"{name}{suffix}")
+        args.out_dir = str(repo.parent / "results" / "checks" / "voxelwise" / f"{name}{suffix}")
     return args
 
 

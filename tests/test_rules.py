@@ -235,3 +235,29 @@ def test_augmentation_only_mirrors_left_right(fake_data):
         else:
             pytest.fail("augmentation changed the image in some other way than a left-right mirror")
     assert seen == {"as is", "mirrored"}
+
+
+def test_new_runs_land_in_the_results_layout():
+    from src.params import default_run_name
+    a = SimpleNamespace(targets="visual_read", model_name_extra="visual-read-final-17-attention", tune=False,
+                        dataset="Gothenburg", input_cl=None, data_type="tau_T1MNI_pts", output_date_time="20261104_160037")
+    assert default_run_name(a, "2split80-20") == "visual_read/experiments/tau_T1MNI_pts/final-17-attention_20261104_160037"
+    s = SimpleNamespace(targets="MetaTemporal,MesialTemporal", model_name_extra="", tune=True, dataset="Gothenburg",
+                        input_cl="CL", data_type="tau_raw", output_date_time="20260512_222544")
+    assert default_run_name(s, "hypertune-optuna-60trials") == \
+        "suvr/experiments/tau_raw/hypertune-optuna-60trials-input-CL_20260512_222544"
+
+
+def test_old_run_names_get_short_names_in_the_right_folder():
+    from scripts.reorganize_results import new_place
+    long = "tau_raw_2mm_pts_Gothenburg_CNN3D_visual_read_2split80-20_stratify-site,visual_read_visual-read-final-28-seed7_20261103_151347"
+    assert new_place(long) == "visual_read/experiments/tau_raw_2mm_pts/final-28-seed7_20261103_151347"
+    frozen = "tau_T1MNI_pts_Gothenburg_CNN3D_visual_read_2split80-20_stratify-site,visual_read_visual-read-final-17-attention_20261104_160037"
+    assert new_place(frozen) == "visual_read/thesis_models/tau_T1MNI_pts-final-17-attention_20261104_160037"
+    suvr = ("final-tau_raw_Gothenburg_CNN3D_MetaTemporal,MesialTemporal,Frontal,TemporoParietal_2split80-20_"
+            "stratify-site,Universal_mse-final-47_20260512_222544")
+    assert new_place(suvr) == "suvr/thesis_models/mse-final-47_20260512_222544"
+    assert new_place("tau_template_pts-attention-main-final") == "visual_read/thesis_models/tau_template_pts-attention-main-final"
+    assert new_place("cv_oof_comparison") == "comparisons/cv_oof_comparison"
+    assert new_place("voxelwise") == "checks/voxelwise"
+    assert new_place("fda_regions") is None and new_place("some_unknown_folder") is None
