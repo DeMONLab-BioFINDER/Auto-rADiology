@@ -8,7 +8,7 @@ script that made the file):
     <run>/figures/ohbm/                           -> analysis/<set>/ohbm2027/ (by file name: figure1_oasis.png -> oasis)
     <run>/validation/figures_<set>/ (older: validation/figures/ = AVID)  -> analysis/<set>/<topic>/
     <run>/validation/visualization/occlusion_all_..._ov0.5/group_maps/   -> analysis/<set>/occlusion/
-    <run>/validation/visualization/viewers_{discordant,split}_<set>/     -> analysis/<set>/viewers/{discordant,split}/
+    <run>/validation/visualization/viewers_<name>_<set>/                -> analysis/<set>/viewers/<name>/
     <run>/validation/visualization/{case,split}_review.html              -> analysis/  (links to the viewers rewritten)
     <proj>/results/reader_votes/<run>_<dataset>/                         -> analysis/<set>/discordant/reader_votes/
 What stays: RUN_INFO.txt, splits/, final_model/, the predictions (evaluation/, validation/*.csv) and the per-scan
@@ -148,8 +148,8 @@ def plan(run: Path, votes_root: Path) -> tuple[list[tuple[Path, Path]], list[Pat
             m = OCC.match(p.name)
             if m and (p / "group_maps").is_dir():
                 moves.append((p / "group_maps", new / set_folder(m.group(1)) / "occlusion"))
-            elif p.is_dir() and (mv := re.match(r"viewers_(discordant|split)_(.+)$", p.name)):
-                moves.append((p, new / mv.group(2) / "viewers" / mv.group(1)))
+            elif p.is_dir() and (mv := re.match(r"viewers_(.+)_([^_]+)$", p.name)) and mv.group(2) in ("test", *sets):
+                moves.append((p, new / mv.group(2) / "viewers" / mv.group(1)))   # e.g. viewers_confident_avid
             elif p.name in ("case_review.html", "split_review.html"):
                 moves.append((p, new / p.name))
     for d in sorted(votes_root.glob(f"{run.name}_*")) if votes_root.is_dir() else []:
