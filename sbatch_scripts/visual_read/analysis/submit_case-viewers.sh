@@ -41,7 +41,7 @@ OUT="$RUN/analysis"
 CT="$OUT/test/discordant/discordant_by_confidence/cases.csv"
 CA="$OUT/avid/discordant/discordant_by_confidence/cases.csv"
 COMMON=(--pkl_dir "${PKL_DIR:-/proj/berzelius-2024-156/dataset/tau-PET/tau_T1MNI}" --cbl_mask "$DATA/masks/voi_WhlCbl_2mm.nii"
-        --regions "$DATA/masks/fda_regions_MNI152NLin2009cAsym.nii.gz")
+        --regions "$DATA/masks/fda_regions_MNI152NLin2009cAsym.nii.gz" --centaur_dir "$DATA/masks")
 # "About this scan" section of each viewer: demographics + per-reader votes for that set
 INFO_T=(--demo_csv "$DATA/demo.csv" --votes "$DATA/IDs_reads.csv")
 INFO_A=(--demo_csv "$DATA/demo_AVID_unseen.csv" --votes "$DATA/AVIDIDs_reads.csv")

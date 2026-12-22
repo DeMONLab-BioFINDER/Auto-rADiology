@@ -10,11 +10,18 @@
          (src/vis.py): 'pos vs neg' red -> yellow = supports positive, blue -> light cyan = supports negative;
          'class' dark red -> yellow; opacity follows strength (0 = see-through, solid 0.9 at the top and above);
          colour top = the map's 99th percentile or --color_max; vertical colour bar faded the same way on grey.
-  click  the values under the cursor, and (with --regions) which FDA visual-read region it is in.
-  third  (with --regions) the FDA read regions on the MNI template, in slices in the same plane as the other two
-         (default) or as see-through 3D surfaces you can turn (Plotly, like plot_fda_regions.py's page). Each region has its own checkbox, in the label's two groups:
-         raised uptake here = positive (posterolateral temporal, occipital, parietal / precuneus; ticked on opening)
-         and uptake only here = still negative (frontal, anterolateral temporal, mesial temporal).
+  click  the values under the cursor, and (with --regions) which quadrant / FDA region / CenTauR region it is in.
+  third  (with --regions) a reading guide on this scan (grey), same slice as the other two, three choices for the lab
+         to compare:
+         Quadrants (default)  the temporal lobe quadrants guide of the TAUVID label, drawn like Karagianni 2026 Fig. 1B:
+                     green tint = front (ALT, AMT, "negative signal"), red tint = back (PLT, PMT, "positive signal"),
+                     dashed front / back and inner / outer lines; temporal-lobe slices only. Lines at the crosshairs
+                     of --regions (front / back just behind the brainstem nuclei, inner / outer through the temporal
+                     pole; read back from the region map).
+         FDA         the FDA read regions (atlas approximation) on the MNI template, one checkbox per region in the
+                     label's two groups; FDA 3D = the same as see-through 3D surfaces (Plotly).
+         CenTauR     (with --centaur_dir) the CenTauR regions of interest (Universal, Meta temporal,
+                     Temporo-parietal, Mesial temporal, Frontal), one checkbox each, colours as Karagianni 2026 Fig. 1A.
 
 Page: header with the read, the model call (P >= 0.5) and whether they agree; axial / coronal / sagittal / all three
 (all brains together, axial first like the readers); a slice slider with a small template picture showing where the
@@ -71,6 +78,14 @@ REGION_STATUS = {1: "raised uptake here = positive", 2: "raised uptake here = po
                  3: "raised uptake here = positive", 4: "uptake only here = still negative",
                  5: "uptake only here = still negative", 6: "uptake only here = still negative"}
 REGION_OPACITY = 0.75  # FDA regions over the template: the anatomy still shows through
+# reading guide, quadrants: tints as the temporal lobe quadrants guide (Karagianni 2026 Fig. 1B, after the TAUVID label)
+QUAD_FRONT, QUAD_BACK, QUAD_OPACITY = "#3f9b4a", "#c0392b", 0.32
+TEMPORAL = (1, 5, 6)  # PLT, ALT, mesial temporal in the region map (plot_fda_regions.GROUPS order)
+# reading guide, CenTauR: (name, file in --centaur_dir, colour as Karagianni 2026 Fig. 1A); drawn in this order
+CENTAUR_ROIS = [("Universal", "CenTauR.nii.gz", "#E5A92E"), ("Meta temporal", "Meta_CenTauR.nii.gz", "#2F4BD8"),
+                ("Temporo-parietal", "TP_CenTauR.nii.gz", "#2E9E3E"), ("Mesial temporal", "Mesial_CenTauR.nii.gz", "#A3A3F5"),
+                ("Frontal", "Frontal_CenTauR.nii.gz", "#D5332B")]
+CENTAUR_SHOWN_FIRST = ("Meta temporal",)
 
 # "About this scan" section: CenTauR regional SUVRs and the SUVR equal to CTRz = 2 for flortaucipir (Villemagne 2023
 # equations; the CTRz > 2 positivity cut-off used by Karagianni 2026)
@@ -114,6 +129,10 @@ def parse_args():
     p.add_argument("--cbl_mask", default=None, help="Whole-cerebellum mask (Centiloid voi_WhlCbl_2mm.nii).")
     p.add_argument("--mask_erode", type=int, default=1, help="Voxels to shrink the cerebellum mask by (as before: 1).")
     p.add_argument("--regions", default=None, help="FDA region map (plot_fda_regions.py): click readout names the region; third brain shows the regions in 3D.")
+    p.add_argument("--centaur_dir", default=None,
+                   help="Folder with the CenTauR masks (CenTauR.nii.gz, Meta_CenTauR.nii.gz, TP_CenTauR.nii.gz, "
+                        "Mesial_CenTauR.nii.gz, Frontal_CenTauR.nii.gz; missing ones are left out): adds the CenTauR "
+                        "choice to the reading guide.")
     p.add_argument("--color_max", type=float, default=None,
                    help="Top of the occlusion colour scale (default: each map's 99th percentile, like the PNGs).")
     p.add_argument("--demo_csv", default=None,
@@ -457,6 +476,62 @@ def header_chips(row, set_name: str, vtext: str = "") -> str:
     return "".join(chips)
 
 
+def temporal_guide(path: Path):
+    """The quadrants guide on the 2 mm MNI grid, from the FDA region map: front / back tint (temporal-lobe slices,
+    inside the brain) and dashed lines at the map's crosshairs. y_cross = front edge of ALT (ALT = y >= y_cross),
+    x_cross = inner edge of the lateral temporal regions (|x| >= x_cross), as plot_fda_regions.py builds them."""
+    img = nib.load(path)
+    lab = np.asarray(img.dataobj).astype(np.int16)
+    mm = lambda m: nib.affines.apply_affine(img.affine, np.argwhere(m))
+    alt, lateral, temporal = mm(lab == 5), mm(np.isin(lab, (1, 5))), mm(np.isin(lab, TEMPORAL))
+    if not (len(alt) and len(lateral)):
+        raise SystemExit(f"{path.name}: no ALT / PLT voxels (values 5 / 1), not a plot_fda_regions.py map?")
+    y_cross, x_cross = float(np.round(alt[:, 1].min())), float(np.round(np.abs(lateral[:, 0]).min()))
+    z_lo, z_hi = temporal[:, 2].min(), temporal[:, 2].max()
+    i, j, k = np.indices(MNI_SHAPE)
+    xyz = nib.affines.apply_affine(MNI_2MM_RAS, np.stack([i, j, k], -1))
+    inside = brain_mask(MNI_SHAPE, MNI_2MM_RAS, 0) & (xyz[..., 2] >= z_lo) & (xyz[..., 2] <= z_hi)
+    front, back = inside & (xyz[..., 1] >= y_cross), inside & (xyz[..., 1] < y_cross)
+    # one voxel plane nearest each crosshair; dashed 4 mm on / 4 mm off along the slice (i + k, j + k: dashes in
+    # axial and in sagittal / coronal slices alike)
+    j0 = int(np.argmin(np.abs(xyz[0, :, 0, 1] - y_cross)))
+    i0 = [int(np.argmin(np.abs(xyz[:, 0, 0, 0] - sx * x_cross))) for sx in (-1, 1)]
+    lines = np.zeros(MNI_SHAPE, bool)
+    lines[:, j0, :] = ((i[:, j0, :] + k[:, j0, :]) // 2) % 2 == 0
+    for ii in i0:
+        lines[ii] |= ((j[ii] + k[ii]) // 2) % 2 == 0
+    lines &= binary_dilation(inside, iterations=1)
+    return front, back, lines, y_cross, x_cross
+
+
+def centaur_layers(folder: Path) -> list:
+    """The CenTauR masks found in folder, on the 2 mm MNI grid: [(name, mask, colour), ...]."""
+    target = nib.Nifti1Image(np.zeros(MNI_SHAPE, np.int8), MNI_2MM_RAS)
+    out = []
+    for name, fname, colour in CENTAUR_ROIS:
+        if not (folder / fname).exists():
+            print(f"[centaur] {fname} not in {folder} - left out")
+            continue
+        m = image.resample_to_img(nib.load(folder / fname), target, interpolation="nearest", force_resample=True,
+                                  copy_header=True).get_fdata() > 0.5
+        out.append((name, m, colour))
+    return out
+
+
+def centaur_toggles(names: list) -> str:
+    return ("<div class='rtitle' style='grid-column: 1 / -1'>CenTauR regions of interest (CTRz)</div>"
+            + "".join(f"<label><input type='checkbox' data-ctr='{n}' {'checked' if name in CENTAUR_SHOWN_FIRST else ''}>"
+                      f"<i style='background:{c}'></i>{name}</label>" for n, (name, c) in enumerate(names, 1)))
+
+
+def quad_legend(y_cross: float, x_cross: float) -> str:
+    sw = lambda c: f"<i class='qsw' style='background:{c}'></i>"
+    return (f"<div class='qkey'><span>{sw(QUAD_FRONT)}<b>Front</b> (ALT, AMT): negative signal</span>"
+            f"<span>{sw(QUAD_BACK)}<b>Back</b> (PLT, PMT): positive signal</span></div>"
+            f"<div>Lines: front / back just behind the brainstem nuclei (y = {y_cross:+.0f} mm), inner / outer "
+            f"through the temporal pole (x = ±{x_cross:.0f} mm). Temporal-lobe slices only.</div>")
+
+
 def region_toggles() -> str:
     groups = [("Raised uptake here = positive", (1, 2, 3)), ("Uptake only here = still negative", (4, 5, 6))]
     out = ""
@@ -493,8 +568,20 @@ def main():
                         "cal_min": 0.0, "cal_max": 6.0, "opacity": 0.0}]
     in_brain = brain_mask(MNI_SHAPE, MNI_2MM_RAS, 2)
     ext, thumbs = locator(in_brain)
-    fda_layers, surfaces = [], []
+    fda_layers, surfaces, guide_layers, ctr_layers, ctr_names, guide_cross = [], [], [], [], [], None
     if args.regions:
+        front, back, lines, y_cross, x_cross = temporal_guide(Path(args.regions))
+        guide_cross = {"y": y_cross, "x": x_cross}
+        print(f"[guide] quadrant lines at y = {y_cross:g} mm, |x| = {x_cross:g} mm")
+        guide_layers = [{"b64": nifti_b64(m.astype(np.uint8), MNI_2MM_RAS), "name": f"{n}.nii.gz", "colormap": n,
+                         "cal_min": 0.0, "cal_max": 1.0, "opacity": op, "group": "quad"}
+                        for n, m, op in (("qfront", front, QUAD_OPACITY), ("qback", back, QUAD_OPACITY), ("qline", lines, 0.9))]
+        if args.centaur_dir:
+            ctr = centaur_layers(Path(args.centaur_dir))
+            ctr_names = [(n, c) for n, _, c in ctr]
+            ctr_layers = [{"b64": nifti_b64(m.astype(np.uint8), MNI_2MM_RAS), "name": f"ctr{k}.nii.gz",
+                           "colormap": f"ctr{k}", "cal_min": 0.0, "cal_max": 1.0, "opacity": 0.6, "group": "ctr",
+                           "region": k, "start_hidden": True} for k, (n, m, c) in enumerate(ctr, 1)]
         from nilearn import datasets
         tpl = datasets.load_mni152_template(resolution=2)  # 2 mm: 8x fewer voxels, fast 3D even in software rendering
         t = np.asarray(tpl.dataobj, dtype=np.float32)
@@ -504,11 +591,11 @@ def main():
                                                tpl, interpolation="nearest", force_resample=True,
                                                copy_header=True).dataobj).astype(np.uint8)
         fda_layers = [{"b64": nifti_b64(t8, tpl.affine), "name": "template.nii.gz", "colormap": "gray",
-                       "cal_min": 0.0, "cal_max": 255.0, "opacity": 1.0}]
+                       "cal_min": 0.0, "cal_max": 255.0, "opacity": 1.0, "group": "tpl", "start_hidden": True}]
         # one layer per region, so each can be switched on and off
         fda_layers += [{"b64": nifti_b64((reg == k).astype(np.uint8), tpl.affine), "name": f"fda{k}.nii.gz",
                         "colormap": f"fda{k}", "cal_min": 0.0, "cal_max": 1.0, "opacity": REGION_OPACITY,
-                        "region": k, "start_hidden": k not in SHOWN_FIRST} for k in range(1, 7)]
+                        "group": "fda", "region": k, "start_hidden": True} for k in range(1, 7)]
         # 3D view: smooth see-through surfaces (faint brain outline + one per region), as plot_fda_regions.py
         bm = datasets.load_mni152_brain_mask(resolution=2)
         surfaces = [{"name": "Brain", "colour": "#BBBBBB", "opacity": 0.08, "region": 0,
@@ -516,7 +603,10 @@ def main():
         surfaces += [{"name": REGION_NAMES[k - 1], "colour": REGION_COLOURS[k - 1], "opacity": 0.6, "region": k,
                       **surface_volume(reg == k, tpl.affine, 0.8)} for k in range(1, 7) if (reg == k).any()]
     cmaps = {"reader": reader_colormap(),
-             **{f"fda{k}": colormap([(0, c), (255, c)], overlay=True) for k, c in enumerate(REGION_COLOURS, 1)}}
+             **{f"fda{k}": colormap([(0, c), (255, c)], overlay=True) for k, c in enumerate(REGION_COLOURS, 1)},
+             **{f"ctr{k}": colormap([(0, c), (255, c)], overlay=True) for k, (_, c) in enumerate(ctr_names, 1)},
+             **{n: colormap([(0, c), (255, c)], overlay=True)
+                for n, c in (("qfront", QUAD_FRONT), ("qback", QUAD_BACK), ("qline", "#ffffff"))}}
 
     for scan_id in ids:
         x_full = on_mni_grid(vis_dir / f"{scan_id}_input.nii.gz")  # whole scan, for the "whole scan" checkbox
@@ -587,6 +677,10 @@ def main():
                                  "area supports the model's own call (+ or −). Fainter = weaker.</div>")
             right += [lay, values]
 
+        # third brain: this scan in grey under the reading guide, then template + FDA regions, quadrants, CenTauR
+        third = ([{"b64": nifti_b64(x, MNI_2MM_RAS), "name": "scan_grey.nii.gz", "colormap": "gray",
+                   "cal_min": 0.0, "cal_max": grey_top, "opacity": 1.0, "group": "scan"}]
+                 + fda_layers + guide_layers + ctr_layers) if fda_layers else []
         row = summary.loc[scan_id] if summary is not None and scan_id in summary.index else None
         vtext = vote_summary(row_of(votes_t, scan_id))[1]
         info = info_section(row_of(demo_t, scan_id), row_of(votes_t, scan_id), row, args.female_code)
@@ -599,7 +693,8 @@ def main():
                     "brain shows as such'><input type='checkbox' data-toggle='whole'> Whole head</label></div>")
         # reader-scale bands for the live SUVR swatch: [lowest SUVR of the band, colour]
         suvr_bands = [[round(BAND_EDGES[i] * SUVR_TOP, 3), c] for i, c in enumerate(BAND_COLOURS)]
-        data = {"surfaces": surfaces, "suvrBands": suvr_bands, "cmaps": cmaps, "L": left, "R": right, "F": fda_layers, "ext": ext, "thumbs": thumbs,
+        data = {"surfaces": surfaces, "suvrBands": suvr_bands, "cmaps": cmaps, "L": left, "R": right, "F": third, "guideCross": guide_cross,
+                "ctrNames": [n for n, _ in ctr_names], "ext": ext, "thumbs": thumbs,
                 "jumps": jump_targets(maps, in_brain),
                 "regionNames": REGION_NAMES, "regionStatus": REGION_STATUS}
         page = TEMPLATE
@@ -608,6 +703,9 @@ def main():
                      "__LEFT_BARS__": left_bar, "__LEFT_LEGEND__": left_note, "__RIGHT_BARS__": bars,
                      "__RIGHT_LEGEND__": legend_right or "No occlusion map for this scan.",
                      "__FDA_DISPLAY__": "" if fda_layers else "hidden", "__REGION_TOGGLES__": region_toggles(),
+                     "__CTR_TOGGLES__": centaur_toggles(ctr_names), "__CTR_BUTTON__":
+                         "<button data-guide='ctr'>CenTauR</button>" if ctr_names else "",
+                     "__QUAD_LEGEND__": quad_legend(guide_cross["y"], guide_cross["x"]) if guide_cross else "",
                      "__NIIVUE__": NIIVUE, "__PLOTLY__": PLOTLY, "__DATA__": json.dumps(data)}.items():
             page = page.replace(k, v)
         out = out_dir / f"{scan_id}_viewer.html"
@@ -694,6 +792,11 @@ TEMPLATE = r"""<!doctype html>
             white-space: nowrap; font-size: 11px; color: var(--muted); }
   .legend { padding: 8px 12px 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
   .legend b.pos { color: #ffb347; font-weight: 600; } .legend b.neg { color: #6fb6ff; font-weight: 600; }
+  .gsec[hidden] { display: none; }
+  .qkey { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-bottom: 4px; color: var(--text); }
+  .qsw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  #guide { flex: none; } #guide button { padding: 4px 7px; font-size: 12px; white-space: nowrap; }
+  #fdapane .phead { flex-wrap: wrap; }  /* very narrow pane: the choice goes under the title */
   .regions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }  /* the two groups side by side */
   .rtitle { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
   .regions label { display: flex; align-items: baseline; color: var(--text); white-space: normal; padding: 1px 0;
@@ -764,23 +867,27 @@ TEMPLATE = r"""<!doctype html>
       <div class="body"><div class="cv"><canvas id="glR" tabindex="0"></canvas></div><div class="side">__RIGHT_BARS__</div></div>
       <div class="pval" id="valR"><span class="hint">Click a spot to see the occlusion value there.</span></div>
       <div class="legend">__RIGHT_LEGEND__</div></section>
-    <section class="pane card" id="fdapane" __FDA_DISPLAY__><div class="phead"><div><h2>FDA read regions</h2><div class="sub">On the MNI template · tick to show</div></div>
-      <span class="seg" id="fdamode"><button data-fda="slices" class="on">Slices</button><button data-fda="3d">3D</button></span></div>
+    <section class="pane card" id="fdapane" __FDA_DISPLAY__><div class="phead"><div><h2>Reading guide</h2><div class="sub" id="guidesub"></div></div>
+      <span class="seg" id="guide"><button data-guide="quad" class="on">Quadrants</button><button data-guide="fda">FDA</button><button data-guide="fda3d">FDA 3D</button>__CTR_BUTTON__</span></div>
       <div class="body"><div class="cv"><canvas id="glF" tabindex="0"></canvas><div id="plot3d" hidden></div></div><div class="side"></div></div>
-      <div class="pval" id="valF"><span class="hint">Click a spot to see its FDA region.</span></div>
-      <div class="legend regions">__REGION_TOGGLES__</div></section>
+      <div class="pval" id="valF"><span class="hint">Click a spot to see where it is.</span></div>
+      <div class="legend gsec" data-for="quad">__QUAD_LEGEND__</div>
+      <div class="legend regions gsec" data-for="fda" hidden>__REGION_TOGGLES__</div>
+      <div class="legend regions gsec" data-for="ctr" hidden>__CTR_TOGGLES__</div></section>
   </div>
 
   __INFO__
   <details class="card"><summary>How to use</summary><ul>
     <li><b>Move through the brain</b> by scrolling on a brain (the slider follows), with the slider, or with the ‹ › buttons. The little picture next to the slider shows where the slice is.</li>
-    <li><b>Click</b> a spot to see its value under each brain (SUVR, occlusion, FDA region); its position shows at the top right. All brains follow the same spot (green cross).</li>
+    <li><b>Click</b> a spot to see its value under each brain (SUVR, occlusion, quadrant or region); its position shows at the top right. All brains follow the same spot (green cross).</li>
     <li><b>Zoom</b> with the zoom slider or by pinching on a trackpad (ctrl + scroll with a mouse); zoom centres on the green cross. <b>Pan</b> by right-dragging; <i>Reset view</i> undoes both.</li>
     <li><b>Go to</b> jumps to the spot where hiding the scan changed the model's output most.</li>
-    <li>In the <b>3D</b> FDA view, drag to turn the brain and scroll to zoom. The green dot is the current spot.</li></ul></details>
+    <li><b>Reading guide</b>: <i>Quadrants</i>, <i>FDA</i>, <i>FDA 3D</i> or <i>CenTauR</i> above the third brain. In <i>FDA 3D</i>, drag to turn the brain and scroll to zoom; the green dot is the current spot.</li></ul></details>
   <details class="card"><summary>About these views</summary><ul>
     <li><b>Reader view</b> imitates the readers' display: SUVR divided by the scan's whole-cerebellum mean, grey below 1.65 × cerebellum and coloured bands above, scale top 5.89. The readers used a hand-traced cerebellum on their own reoriented images (and white for low values); here it is the Centiloid cerebellum mask in MNI space, so it is close to what they saw, not identical.</li>
     <li><b>Occlusion</b>: each small block of the scan is hidden in turn and the change in the model's output is recorded there. Colours are scaled to this scan's 99th percentile.</li>
+    <li><b>Quadrants</b>: the temporal lobe quadrants guide of the TAUVID label, drawn after Karagianni et al. 2026 (Fig. 1B), on this scan in grey. Front (anterolateral ALT, anteromesial AMT) green, back (posterolateral PLT, posteromesial PMT) red. The label counts raised uptake in PLT (with occipital or parietal / precuneus) as positive; uptake only in ALT, mesial temporal and / or frontal stays negative.</li>
+    <li><b>CenTauR</b>: the CenTauR regions of interest behind the regional SUVRs in <i>About this scan</i> (colours as Karagianni et al. 2026, Fig. 1A). A quantitative measure, not the read rule.</li>
     <li><b>FDA read regions</b>: an atlas version (Desikan-Killiany, temporal lobe split with the label's crosshairs) of the regions named in the TAUVID label. The label itself gives no exact borders. The temporal lobe is split as the label says: front / back just behind the brainstem nuclei (substantia nigra, red nucleus), inner / outer through the widest part of the temporal pole. A read is positive with raised uptake in posterolateral temporal, occipital or parietal / precuneus cortex, in either hemisphere. Raised uptake only in frontal, anterolateral temporal and / or mesial temporal is still negative; alongside a positive region it does not change the read.</li>
     <li>Only uptake in the cortex counts for the read, not white matter or signal outside the brain.</li></ul></details>
 </div>
@@ -823,7 +930,7 @@ const all = [L, R, F].filter(Boolean);
 statusEl.textContent = "";
 
 // ---- position: one spot (in MNI mm) shared by all brains ----
-let view = 0, fdaMode = "slices", busy = false, moveDot = () => {};  // moveDot: set by the 3D view
+let view = 0, fdaMode = "slices", guide = "quad", busy = false, moveDot = () => {};  // moveDot: set by the 3D view
 const mmOf = (nv) => Array.from(nv.frac2mm(nv.scene.crosshairPos)).slice(0, 3);
 const goTo = (mm, from = null) => {
   if (busy) return; busy = true;
@@ -895,10 +1002,24 @@ const update = () => {
   else if (pn !== null) put("valR", `<span class="k">Occlusion</span>` +
     `<b class="${pn > 0 ? "up" : pn < 0 ? "down" : ""}">${pn > 0 ? "+" : ""}${fmt(pn)}</b>` +
     `<span class="note">${pn > 0 ? "pulls towards +" : pn < 0 ? "pulls towards −" : "no pull"}</span>`);
-  const z = val(L, "zones.nii.gz");
-  if (z !== null) { const k = Math.round(z);
+  // third brain: where the spot is, in the terms of the guide shown
+  const z = val(L, "zones.nii.gz"), k = z === null ? null : Math.round(z);
+  if (F && guide === "ctr") {
+    const hit = D.ctrNames.filter((n, i) => (val(F, `ctr${i + 1}.nii.gz`) ?? 0) > 0.5);
+    put("valF", hit.length ? `<b>${hit.join(", ")}</b><span class="note">CenTauR region${hit.length > 1 ? "s" : ""}</span>`
+                           : `<span class="k">Outside the CenTauR regions</span>`);
+  } else if (k !== null && guide === "quad") {
+    const front = mm[1] >= D.guideCross.y, neg = "uptake only here = still negative";
+    const Q = { 1: ["PLT", "posterolateral temporal", "back, outer", D.regionStatus[1]],
+                5: ["ALT", "anterolateral temporal", "front, outer", neg],
+                6: front ? ["AMT", "anteromesial temporal", "front, inner", neg] : ["PMT", "posteromesial temporal", "back, inner", neg] };
+    put("valF", Q[k] ? `<b>${Q[k][0]}</b><span class="note">${Q[k][1]} · ${Q[k][2]} · ${Q[k][3]}</span>`
+      : k > 0 ? `<b>${D.regionNames[k - 1]}</b><span class="note">outside the temporal lobe · ${D.regionStatus[k]}</span>`
+              : `<span class="k">Outside the read regions</span>`);
+  } else if (k !== null) {
     put("valF", k > 0 ? `<b>${D.regionNames[k - 1]}</b><span class="note">${D.regionStatus[k]}</span>`
-                      : `<span class="k">Outside the FDA regions</span>`); }
+                      : `<span class="k">Outside the FDA regions</span>`);
+  }
 };
 
 // ---- buttons ----
@@ -934,7 +1055,7 @@ const show3d = async () => {
     await Plotly.newPlot(plotEl, [...D.surfaces.map(isoTrace),
       { type: "scatter3d", mode: "markers", x: [mm[0]], y: [mm[1]], z: [mm[2]], name: "Current spot", hoverinfo: "skip",
         marker: { size: 5, color: "#45e05a" } }],
-      { paper_bgcolor: "#000", showlegend: false, hovermode: false,  // no hover popup (and no picking work) margin: { l: 0, r: 0, t: 0, b: 0 },
+      { paper_bgcolor: "#000", showlegend: false, hovermode: false, margin: { l: 0, r: 0, t: 0, b: 0 },  // no hover popup
         scene: { bgcolor: "#000", aspectmode: "data", xaxis: axis, yaxis: axis, zaxis: axis,
                  camera: { eye: { x: -1.25, y: -0.47, z: 0.4 } } } },
       { displaylogo: false, responsive: true, displayModeBar: false });
@@ -945,20 +1066,36 @@ const show3d = async () => {
 let dotTimer = 0;  // redraw the 3D scene once scrolling pauses, not on every slice
 moveDot = (mm) => { if (!plotReady || fdaMode !== "3d") return; clearTimeout(dotTimer);
   dotTimer = setTimeout(() => Plotly.restyle(plotEl, { x: [[mm[0]]], y: [[mm[1]]], z: [[mm[2]]] }, [D.surfaces.length]), 250); };
-const fdaButtons = document.querySelectorAll("[data-fda]");
-fdaButtons.forEach(b => b.onclick = () => {
-  fdaMode = b.dataset.fda;
+// reading guide: which layers of the third brain show (one GPU upload for all of them)
+const SUBS = { quad: "TAUVID temporal lobe quadrants", fda: "FDA regions (atlas approximation)",
+               fda3d: "FDA regions (atlas approximation)", ctr: "CenTauR regions of interest" };
+const ctrOn = (k) => { const c = document.querySelector(`[data-ctr="${k}"]`); return !!c && c.checked; };
+const applyGuide = () => {
+  if (!F) return;
+  const g = guide === "fda3d" ? "fda" : guide;
+  const on = { scan: () => true, tpl: () => g === "fda", quad: () => g === "quad",
+               fda: (l) => g === "fda" && regionOn(l.region), ctr: (l) => g === "ctr" && ctrOn(l.region) };
+  D.F.forEach((l, i) => { F.volumes[i].opacity = on[l.group](l) ? l.opacity : 0; });
+  F.updateGLVolume();
+  document.querySelectorAll(".gsec").forEach(sec => sec.hidden = sec.dataset.for !== g);
+  document.getElementById("guidesub").textContent = SUBS[guide];
+  update();
+};
+const guideButtons = document.querySelectorAll("[data-guide]");
+guideButtons.forEach(b => b.onclick = () => {
+  guide = b.dataset.guide; fdaMode = guide === "fda3d" ? "3d" : "slices";
   const in3d = fdaMode === "3d";
   plotEl.hidden = !in3d; F.canvas.style.visibility = in3d ? "hidden" : "";
   if (in3d) show3d(); else F.setSliceType(view);
-  fdaButtons.forEach(x => x.classList.toggle("on", x === b));
+  guideButtons.forEach(x => x.classList.toggle("on", x === b));
+  applyGuide();
 });
 document.querySelectorAll("[data-region]").forEach(c => c.onchange = () => {
-  const i = D.F.findIndex(l => l.region === +c.dataset.region);
-  F.setOpacity(i, c.checked ? D.F[i].opacity : 0);
+  applyGuide();
   const t = D.surfaces.findIndex(sf => sf.region === +c.dataset.region);
   if (plotReady && t >= 0) Plotly.restyle(plotEl, { visible: c.checked }, [t]);
 });
+document.querySelectorAll("[data-ctr]").forEach(c => c.onchange = applyGuide);
 document.getElementById("reset").onclick = () => { for (const nv of all) nv.setPan2Dxyzmm([0, 0, 0, 1]); showZoom(1); };
 
 // ---- scrolling and zoom ----
@@ -1019,6 +1156,7 @@ const applyLayers = () => {  // a layer shows if its checkbox is ticked; a hidde
 };
 document.querySelectorAll("[data-toggle]").forEach(c => c.onchange = applyLayers);
 applyLayers();
+applyGuide();
 goTo(mmOf(L));
 setupSlider();
 
@@ -1036,7 +1174,9 @@ if (zh) { clicked = true; goTo([-50, -55, +zh[1]]); }
 if (location.hash.includes("coronal")) document.querySelector('[data-view="1"]').click();
 if (location.hash.includes("sagittal")) document.querySelector('[data-view="2"]').click();
 if (location.hash.includes("all3")) document.querySelector('[data-view="3"]').click();
-if (location.hash.includes("fda3d") && F) document.querySelector('[data-fda="3d"]').click();
+if (location.hash.includes("fda3d") && F) document.querySelector('[data-guide="fda3d"]').click();
+else if (location.hash.includes("fda") && F) document.querySelector('[data-guide="fda"]').click();
+if (location.hash.includes("ctr") && F) document.querySelector('[data-guide="ctr"]')?.click();
 </script></body></html>
 """
 
