@@ -16,6 +16,10 @@ occlusion maps (validation/visualization/occlusion_all_*/). <proj>/results/datas
 excluded_regions/ are left alone: they were shared by all models, so they can't be assigned to one run (rerun the
 analysis driver to remake them inside each run). SUVR-model runs and CV runs keep their figures/ folders as they are.
 
+Folders the script doesn't know (outputs of scripts now in archive/, e.g. focal_tau_test) go to
+analysis/<set>/other/; old backup copies (validation/figures_previous_<n>/) and the older (by file date) of two copies of
+the same file (validation/figures/ vs validation/figures_avid/) go to analysis/old/, so nothing is lost or overwritten.
+
 One known gap: in the old layout the follow-up's test-and-external versions of figures/performance_summary/,
 figures/regressions/ and figures/regional_suvr_by_group_sets.png sat in the test folder, overwritten by whichever
 external set ran last. They stay in analysis/test/ (the plot goes to the external set's folder if the run has only one).
@@ -118,18 +122,26 @@ def plan(run: Path, votes_root: Path) -> tuple[list[tuple[Path, Path]], list[Pat
             else:
                 base, s = split_set_suffix(p.name, sets)
                 s = set_name if set_name != "test" else s
-                if base in SUBDIRS:
-                    topic, sub = SUBDIRS[base]
-                    moves.append((p, new / s / topic / sub))
-                else:
-                    left.extend(f for f in p.rglob("*") if f.is_file())
+                # longest known name the folder starts with, e.g. dataset_description_check -> dataset_description
+                key = max((k for k in SUBDIRS if base == k or base.startswith(k + "_")), key=len, default=None)
+                if key:
+                    topic, sub = SUBDIRS[key]
+                    moves.append((p, new / s / topic / (sub + base[len(key):])))
+                elif base.endswith("_viewers"):              # e.g. model_pos_read_neg_viewers
+                    moves.append((p, new / s / "viewers" / base.removesuffix("_viewers")))
+                else:                                        # outputs of scripts now in archive/ (focal_tau, ...)
+                    moves.append((p, new / s / "other" / base))
 
     if (run / "figures").is_dir():
         figures_folder(run / "figures", "test")
-    for folder in sorted((run / "validation").glob("figures*")):
-        if folder.is_dir():
-            s = folder.name.removeprefix("figures_") if folder.name != "figures" else "avid"   # older runs: AVID only
+    for folder in sorted((run / "validation").glob("figures*"), key=lambda f: (f.name == "figures", f.name)):
+        if not folder.is_dir():
+            continue
+        s = folder.name.removeprefix("figures_") if folder.name != "figures" else "avid"
+        if s in sets or s == "avid":
             figures_folder(folder, s)
+        else:                                                # e.g. figures_previous_<n>: an old backup copy
+            moves.append((folder, new / "old" / folder.name))
     vis = run / "validation" / "visualization"
     if vis.is_dir():
         for p in sorted(vis.iterdir()):
@@ -144,7 +156,15 @@ def plan(run: Path, votes_root: Path) -> tuple[list[tuple[Path, Path]], list[Pat
         rest = d.name[len(run.name) + 1:]
         s = "oof" if rest.startswith("oof_") else set_folder(rest)
         moves.append((d, new / s / "discordant" / "reader_votes"))
-    return moves, left
+    # a destination used twice (e.g. validation/figures and validation/figures_avid both hold AVID files):
+    # the newer file gets the place, the older one is kept under analysis/old/<its old path>
+    def old_place(s):
+        return new / "old" / (s.relative_to(run) if s.is_relative_to(run) else s.name)
+    winner = {}
+    for s, d in moves:
+        if d not in winner or s.stat().st_mtime > winner[d].stat().st_mtime:
+            winner[d] = s
+    return [(s, d if winner[d] == s else old_place(s)) for s, d in moves], left
 
 
 def rewrite_review_links(page: Path, moves: list[tuple[Path, Path]]) -> int:
@@ -187,7 +207,10 @@ def main():
             continue
         done = []
         for s, d in moves:
-            if (s, d) in clashes:
+            if (s, d) in clashes or d.exists():
+                if (s, d) not in clashes:
+                    clashes.append((s, d))
+                    print(f"  EXISTS, skipped: {d.relative_to(run)}")
                 continue
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(s), str(d))
