@@ -36,7 +36,8 @@ With --braak_col: visual read x Braak stage, and read + / - x Braak V-VI (the au
 flortaucipir read was validated against). No model involved, so train/test does not matter for this table.
 With --braak_col and --oof_run / --test_run: the same for the model, using only predictions from a model that
 never trained on the person (frozen model on its test set, CV out-of-fold on its training pool), plus a case
-list without IDs (Braak stage, read, model, probability, confidence band).
+list without IDs (Braak stage, read, model, probability, confidence band). With --detail_cols as well: details
+of every scan where the read or the model disagrees with Braak V-VI (SUVRs, clinical, chosen post-mortem codes).
 """
 import argparse
 import re
@@ -44,6 +45,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from analysis.common.centaur import CENTAUR_FTP_CTRZ2_SUVR
 from analysis.common.paths import find_demo_csv, resolve_path
 
 ADNI_PTID = re.compile(r"^\d{3}_S_(\d{1,5})$")
@@ -72,6 +74,9 @@ def parse_args():
     p.add_argument("--death_age_col", default=None, help="Age-at-death column (NPDAGE in ADNI, NACCDAGE in NACC; "
                                                          "needs --braak_col): years from scan to death = age at death "
                                                          "- our `age` (whole years at death, so about +-1 year).")
+    p.add_argument("--detail_cols", nargs="*", default=[],
+                   help="Post-mortem columns (raw codes) shown in the case details of every scan where the read or the "
+                        "model disagrees with Braak V-VI, e.g. co-pathology (needs --oof_run/--test_run).")
     p.add_argument("--braak_col", default=None, help="Braak stage column (NPBRAAK in ADNI, NACCBRAA in NACC): "
                                                      "adds visual read x Braak stage and x Braak V-VI tables.")
     return p.parse_args()
@@ -155,6 +160,10 @@ def count(header: list, ours: pd.DataFrame, args):
         raise SystemExit("--keep takes COL=VALUE, e.g. NACCAUTP=1")
     wanted = ([args.pm_id_col] + [c for c, _ in keep] + ([args.braak_col] if args.braak_col else [])
               + ([args.death_age_col] if args.death_age_col else []))
+    for c in args.detail_cols:
+        if c not in header:
+            print(f"  note: {c} (--detail_cols) is not a column of the post-mortem file")
+    details = [c for c in args.detail_cols if c in header and c not in wanted]
     missing = [c for c in wanted if c not in header]
     if missing:
         raise SystemExit(f"Not columns of the post-mortem file: {', '.join(missing)}")
@@ -162,7 +171,7 @@ def count(header: list, ours: pd.DataFrame, args):
     for c in args.abc_cols:
         if c not in header:
             print(f"  note: {c} is not a column of the post-mortem file")
-    pm = read_table(Path(args.pm_file), args.sheet, list(dict.fromkeys(wanted + abc)))
+    pm = read_table(Path(args.pm_file), args.sheet, list(dict.fromkeys(wanted + abc + details)))
     for col, value in keep:
         n_before = pm[col].pipe(len)
         pm = pm[pm[col].astype(str).str.strip().str.removesuffix(".0") == value.strip()]
@@ -212,7 +221,7 @@ def count(header: list, ours: pd.DataFrame, args):
     if args.braak_col:
         scans = read_vs_braak(pm[pm["_key"].isin(both)], hit, args.braak_col, args.death_age_col)
         if args.oof_run or args.test_run:
-            model_vs_braak(scans, args)
+            model_vs_braak(scans, args, pm[pm["_key"].isin(both)])
 
 
 BRAAK_NAMES = {0: "0", 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI"}
@@ -320,7 +329,7 @@ def confidence_band(prob: float) -> str:
     return "moderate"
 
 
-def model_vs_braak(scans: pd.DataFrame, args):
+def model_vs_braak(scans: pd.DataFrame, args, pm_both: pd.DataFrame):
     preds = load_unseen_predictions(args)
     df = scans.assign(ID_ind=scans["ID"].astype(str)).merge(preds, on="ID_ind", how="left")
     missing = df["prob"].isna().sum()
@@ -357,6 +366,42 @@ def model_vs_braak(scans: pd.DataFrame, args):
         cases["years to death"] = cases["years to death"].round(1)
     print("\n  Every scan, by Braak stage (no IDs):")
     print("\n".join("      " + line for line in cases.to_string(index=False).splitlines()))
+
+    case_details(df, pm_both, args.detail_cols)
+
+
+DEMO_DETAIL = ["CL", "dx", "amyloid_status", "apoe", "CDR", "CDR_SB"]
+
+
+def case_details(df: pd.DataFrame, pm_both: pd.DataFrame, detail_cols: list):
+    """One block per scan where the read or the model disagrees with Braak V-VI: our SUVRs (with the CenTauR
+    CTRz 2 cut-offs), clinical columns, and chosen post-mortem columns as raw codes. No IDs; age only as a
+    5-year band (exact age + years to death would give the exact age at death)."""
+    wrong = df[(df["_read"].str.endswith("+") != df["_braak"].ge(5)) | (df["_model"].str.endswith("+") != df["_braak"].ge(5))]
+    if wrong.empty:
+        print("\n  Case details: read and model agree with Braak V-VI in every scan")
+        return
+    first = pm_both.groupby("_key").first()
+    print(f"\n  Case details: the {len(wrong)} scans where the read or the model disagrees with Braak V-VI (no IDs)")
+    print("  (SUVR: value / CenTauR CTRz 2 cut-off; post-mortem columns as raw codes, see the data dictionary)")
+    for n, (_, r) in enumerate(wrong.sort_values(["_braak", "prob"]).iterrows(), start=1):
+        years = f", {r['_years']:.0f} y to death" if "_years" in r and pd.notna(r["_years"]) else ""
+        print(f"\n    case {n}: Braak {r['_stage']}, {r['_read']}, {r['_model']} ({r['prob']:.3f}){years}")
+        age = pd.to_numeric(r.get("age"), errors="coerce")
+        if pd.notna(age):
+            lo = int(age // 5 * 5)
+            print(f"      age at scan     {lo}-{lo + 4}")
+        suvr = [f"{reg} {float(r[reg]):.2f} / {cut:.2f}" for reg, cut in CENTAUR_FTP_CTRZ2_SUVR.items()
+                if reg in r and pd.notna(pd.to_numeric(r[reg], errors="coerce"))]
+        if suvr:
+            print("      SUVR            " + ", ".join(suvr))
+        clinical = [f"{c} {r[c]}" for c in DEMO_DETAIL if c in r and pd.notna(r[c])]
+        if clinical:
+            print("      clinical        " + ", ".join(clinical))
+        if detail_cols and r["_key"] in first.index:
+            post = [f"{c}={first.at[r['_key'], c]}" for c in detail_cols if c in first.columns]
+            for i in range(0, len(post), 8):
+                print(("      post-mortem     " if i == 0 else "                      ") + ", ".join(post[i:i + 8]))
 
 
 def _indent(df: pd.DataFrame) -> str:
