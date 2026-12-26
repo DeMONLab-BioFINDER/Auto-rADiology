@@ -125,7 +125,7 @@ def run_suvr_model(code, data):
             "--train_size", "0.80", "--val_size", "0.00", "--test_size", "0.20",
             "--model_kwargs", FAKE_MODEL, "--num_workers", "0", "--batch_size", "4", "--lr", "0.001"]
     run_python(code, "run.py", *suvr, "--run_kfold_cv", "--n_splits", "5", "--es_patience", "15", "--es_min_delta",
-               "0.001", "--epochs", CV_EPOCHS, "--run_name", "suvr-mse-cv5")
+               "0.001", "--no-lr_scheduler", "--epochs", CV_EPOCHS, "--run_name", "suvr-mse-cv5")
     cv_run, run = Path(data).parent / "results" / "suvr-mse-cv5", Path(data).parent / "results" / "suvr-mse-final"
     run_python(code, "analysis/performance/plot_cv_summary.py", cv_run)
     run_python(code, "run.py", *suvr, "--epochs", MIN_FINAL_EPOCHS, "--run_name", run.name)

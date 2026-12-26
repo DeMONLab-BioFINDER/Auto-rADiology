@@ -6,7 +6,7 @@
 # Usage (from the Auto-rADiology root):
 #   sbatch sbatch_scripts/suvr/train/submit_suvr-final.sh [epochs]     default 47
 # 47 is what the May 2026 model used; for a new model take the epoch count from your own CV run
-# (submit_suvr-cv5.sh). The run folder is named ..._mse-final-<epochs>_<date>.
+# (submit_suvr-cv5.sh, fixed learning rate since Dec 2026: its "Median best_epoch across folds"). The run folder is named ..._mse-final-<epochs>_<date>.
 
 #SBATCH -A berzelius-2026-231
 #SBATCH --gpus=1
