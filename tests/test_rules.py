@@ -16,7 +16,7 @@ from src.checkpoints import load_best_checkpoint, save_checkpoint
 from src.cv import get_stratify_labels
 from src.data import PETDataset, get_train_val_loaders
 from src.model_factory import build_model_from_args, classifier_out_dim
-from src.splits import hold_out_set, make_splits, train_val_test_split
+from src.splits import force_into_test, hold_out_set, make_splits, train_val_test_split
 from src.train import compute_metrics, compute_total_loss, inference
 from tests.fake_data import DATA_TYPE
 
@@ -86,6 +86,20 @@ def test_cv_folds_use_every_scan_once_for_validation():
     assert sorted(val) == list(range(len(d)))
     for tr, v in folds:
         assert set(tr).isdisjoint(v)
+
+
+def test_forced_test_people_move_to_test_and_everyone_else_stays():
+    d = demo(n=120, scans_per_subject=2)          # two scans per person: both must move
+    _, labels = get_stratify_labels(d, "site,visual_read", seed=42)
+    train, test = hold_out_set(d, labels, subject_col="sID", test_size=0.2, seed=42)
+    chosen = d.loc[train[:6], "ID"].astype(str).tolist() + ["not-in-data"]   # first scan of a few training people
+    new = force_into_test(d, {"training": train, "testing": test}, chosen, subject_col="sID")
+    moved_people = set(d.loc[d["ID"].astype(str).isin(chosen), "sID"])
+    assert moved_people <= set(d.loc[new["testing"], "sID"])                       # all their scans in test
+    assert set(d.loc[new["training"], "sID"]).isdisjoint(d.loc[new["testing"], "sID"])
+    assert set(test) <= set(new["testing"])                                         # the old test set stays
+    assert set(new["training"]) == set(train) - set(d.index[d["sID"].isin(moved_people)])  # nobody else moves
+    assert sorted([*new["training"], *new["testing"]]) == list(range(len(d)))
 
 
 # ---------------------------------------------------------------- loss: which loss for which target

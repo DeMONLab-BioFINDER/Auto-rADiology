@@ -4,6 +4,11 @@
 # Empty ("") = no cohort left out: the main 80/20 split of demo.csv, as the frozen models (runs named ...-main);
 # e.g. snakemake ... --config exclude="" data_type=tau_template_pts
 exclude: OASIS
+# People moved into the held-out test set after the split (csv files with an ID column, space-separated), e.g. the
+# post-mortem overlap (analysis/dataset/postmortem_overlap.py --write_ids). Empty = the usual split. Run name gets
+# "-<force_test_tag>".
+force_test: ""
+force_test_tag: forcedtest
 # Other external sets, evaluated zero-shot as well (each needs data/demo_<name>.csv)
 extra_externals: [AVID_unseen]
 

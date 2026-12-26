@@ -6,6 +6,7 @@ TRAIN_ARGS = (
     f"--no-tune --dataset Gothenburg --data_type {config['data_type']} --input_path {DATA} "
     f"--targets visual_read --stratifycvby site,visual_read --train_size 0.80 --val_size 0.00 --test_size 0.20 "
     f"--cls_loss softmax" + (f" --exclude_sites {EXCLUDE}" if EXCLUDE else "")
+    + (f" --force_test_ids {' '.join(FORCE_TEST)}" if FORCE_TEST else "")
 )
 
 
@@ -34,6 +35,7 @@ rule cv5:
     """5-fold CV on the training pool; writes the median best epoch for the final model."""
     input:
         DEMO_POOL,
+        FORCE_TEST,
     output:
         epochs=f"{CV_RUN}/median_best_epoch.txt",
     log:

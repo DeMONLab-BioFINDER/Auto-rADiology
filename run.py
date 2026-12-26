@@ -6,7 +6,7 @@ import pandas as pd
 
 from src.params import parse_arguments
 from src.utils import set_seed, clone_args
-from src.splits import train_val_test_split, hold_out_set, make_splits, save_split_audit
+from src.splits import train_val_test_split, hold_out_set, make_splits, save_split_audit, force_into_test
 from src.training_io import save_train_test_subjects, write_run_info
 from src.data import build_master_table
 from src.cv import get_stratify_labels, run_fold, cv_median_best_epoch, kfold_cv, print_cv_summary
@@ -81,6 +81,19 @@ def main(args):
         # empty dataframe for downstream code
         df_val = df_clean.iloc[:0].copy()
     
+    if args.force_test_ids:  # chosen people (e.g. post-mortem overlap) moved into the test set after the split
+        ids = pd.concat([pd.read_csv(f, dtype={"ID": str})["ID"] for f in args.force_test_ids])
+        split_idx = {"training": train_idx, "testing": test_idx}
+        if use_validation_split:
+            split_idx["validation"] = val_idx
+        split_idx = force_into_test(df_clean, split_idx, ids, subject_col=args.samesubject_col)
+        train_idx, test_idx = split_idx["training"], split_idx["testing"]
+        df_train = df_clean.iloc[train_idx].reset_index(drop=True)
+        df_test = df_clean.iloc[test_idx].reset_index(drop=True)
+        if use_validation_split:
+            val_idx = split_idx["validation"]
+            df_val = df_clean.iloc[val_idx].reset_index(drop=True)
+
     # Save the splits
     split_dir = os.path.join(args.output_path, 'splits')
     os.makedirs(split_dir, exist_ok=True)

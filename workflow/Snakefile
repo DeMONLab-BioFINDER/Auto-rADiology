@@ -13,6 +13,8 @@
 # After a failure (e.g. a job hit its time limit), run the same command again: only what's missing reruns.
 # Settings: workflow/config.yaml (or e.g. --config exclude=Geneva). exclude="" = main split, nothing left out
 # (same 80/20 split as the frozen models; external sets = extra_externals only, runs named <data_type>-<pool>-main).
+# force_test="<csv> [<csv> ...]" moves those people into the test set after the split (run name gets -<force_test_tag>),
+# e.g. --config exclude="" force_test="../data/postmortem/ids_ADNI.csv ../data/postmortem/ids_NACC.csv" force_test_tag=pmtest
 
 import json
 import os
@@ -24,6 +26,11 @@ EXTERNALS = ([f"{EXCLUDE}_unseen"] if EXCLUDE else []) + list(config.get("extra_
 DATA = os.path.abspath(config["data"])        # absolute paths: every script resolves them the same way
 RESULTS = os.path.abspath(config["results"])
 SPLIT_TAG = f"no{EXCLUDE}" if EXCLUDE else "main"
+# people moved into the held-out test set after the split (csv files with an ID column), e.g. the post-mortem overlap;
+# the run name gets "-<force_test_tag>" so it never mixes with the run without them
+FORCE_TEST = [os.path.abspath(f) for f in str(config.get("force_test") or "").split()]
+if FORCE_TEST:
+    SPLIT_TAG += f"-{config.get('force_test_tag') or 'forcedtest'}"
 NAME = f"{config['data_type']}-{config['pool']}-{SPLIT_TAG}"   # e.g. tau_T1MNI_pts-attention-noOASIS, ...-main
 CV_RUN = f"{RESULTS}/{NAME}-cv5"
 RUN = f"{RESULTS}/{NAME}-final"

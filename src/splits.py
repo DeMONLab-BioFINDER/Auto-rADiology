@@ -139,6 +139,34 @@ def hold_out_set(df, labels, subject_col, test_size: float = 0.2, seed: int = 42
     return train_idx, test_idx
 
 
+def force_into_test(df, split_idx: Mapping[str, np.ndarray], scan_ids, subject_col=None) -> dict:
+    """Move chosen people into the held-out test set after the usual split (e.g. people with post-mortem data,
+    so a model can be checked against autopsy without ever training on them).
+
+    The split is made first exactly as without this option, so everyone else stays where they were (same split
+    as a model trained without it); then every scan of the chosen people (matched on `ID`, moved by
+    `subject_col`, so a person's other scans move too) leaves training/validation for testing.
+    `split_idx` has "training", "testing" and optionally "validation" (scan indices of `df`).
+    """
+    subject_col = subject_col or "ID"
+    wanted = set(map(str, scan_ids))
+    hit = df["ID"].astype(str).isin(wanted)
+    n_missing = len(wanted - set(df.loc[hit, "ID"].astype(str)))
+    people = set(df.loc[hit, subject_col])
+    move = df.index[df[subject_col].isin(people)].to_numpy()
+
+    out = {}
+    for name, idx in split_idx.items():
+        idx = np.asarray(idx)
+        out[name] = np.union1d(idx, move) if name == "testing" else np.setdiff1d(idx, move)
+    moved = {name: int(np.isin(idx, move).sum()) for name, idx in split_idx.items()}
+    print(f"[split] --force_test_ids: {len(people)} people ({len(move)} scans) put in the test set: "
+          f"{moved.get('training', 0)} from training, {moved.get('validation', 0)} from validation, "
+          f"{moved.get('testing', 0)} already there"
+          + (f"; {n_missing} listed IDs are not in the data (other cohort or excluded)" if n_missing else ""))
+    return out
+
+
 def train_val_test_split(
     df,
     labels,

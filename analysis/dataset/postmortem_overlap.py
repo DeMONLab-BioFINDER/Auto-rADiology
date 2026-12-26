@@ -38,6 +38,9 @@ With --braak_col and --oof_run / --test_run: the same for the model, using only 
 never trained on the person (frozen model on its test set, CV out-of-fold on its training pool), plus a case
 list without IDs (Braak stage, read, model, probability, confidence band). With --detail_cols as well: details
 of every scan where the read or the model disagrees with Braak V-VI (SUVRs, clinical, chosen post-mortem codes).
+With --write_ids FILE: our scan IDs (the `ID` column) of the overlap, written to FILE for
+`run.py --force_test_ids` (a model with these people in the held-out test set). The IDs are only written to the
+file, never printed: keep the file on Berzelius, next to demo.csv.
 """
 import argparse
 import re
@@ -79,6 +82,9 @@ def parse_args():
                         "model disagrees with Braak V-VI, e.g. co-pathology (needs --oof_run/--test_run).")
     p.add_argument("--braak_col", default=None, help="Braak stage column (NPBRAAK in ADNI, NACCBRAA in NACC): "
                                                      "adds visual read x Braak stage and x Braak V-VI tables.")
+    p.add_argument("--write_ids", default=None, metavar="FILE",
+                   help="Write our scan IDs (column ID) of the overlap to FILE (csv), for run.py --force_test_ids. "
+                        "Only the count is printed. Keep the file on Berzelius.")
     return p.parse_args()
 
 
@@ -195,6 +201,10 @@ def count(header: list, ours: pd.DataFrame, args):
     if not both:
         print("  No overlap. Check the ID shapes (run without --pm_id_col) before concluding there is none.")
         return
+    if args.write_ids:
+        Path(args.write_ids).parent.mkdir(parents=True, exist_ok=True)
+        hit[["ID"]].drop_duplicates().to_csv(args.write_ids, index=False)
+        print(f"  wrote {hit['ID'].nunique()} scan IDs to {args.write_ids} (not printed; keep the file on Berzelius)")
     dup = pm[pm["_key"].isin(both)]["_key"].value_counts()
     if (dup > 1).any():
         print(f"  note: {(dup > 1).sum()} overlapping subjects have more than one post-mortem row")
